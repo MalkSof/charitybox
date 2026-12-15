@@ -13,8 +13,11 @@ export function customDomainIsLive(org: Row): boolean {
   return !!org.custom_domain && org.custom_domain_status === 'active' && !!org.custom_domain_paid_until && org.custom_domain_paid_until > now()
 }
 
+export const subdomainsEnabled = (env: Env) => env.SUBDOMAINS !== 'false'
+
 export function publicUrl(env: Env, org: Row): string {
-  return customDomainIsLive(org) ? `${env.SCHEME}://${org.custom_domain}` : `${env.SCHEME}://${subdomainHost(env, org.slug)}`
+  if (customDomainIsLive(org)) return `${env.SCHEME}://${org.custom_domain}`
+  return subdomainsEnabled(env) ? `${env.SCHEME}://${subdomainHost(env, org.slug)}` : `${env.SCHEME}://${env.BASE_DOMAIN}/i/${org.slug}`
 }
 
 /** Institución activa que corresponde a un host (subdominio o dominio propio vigente). */
@@ -23,7 +26,7 @@ export async function orgFromHost(env: Env, rawHost: string): Promise<Row | null
   const base = env.BASE_DOMAIN.toLowerCase()
   if (!host || host === base || host === `www.${base}`) return null
 
-  if (host.endsWith(`.${base}`)) {
+  if (subdomainsEnabled(env) && host.endsWith(`.${base}`)) {
     const slug = host.slice(0, -(base.length + 1))
     if (slug.includes('.') || !isValidSlug(slug)) return null
     return one(env, 'SELECT * FROM organizations WHERE slug = ? AND is_active = 1 AND deleted_at IS NULL', slug)

@@ -14,6 +14,7 @@ export const env: Env = {
   PUBLIC_LIMITER: undefined,
   ENVIRONMENT: 'test',
   APP_URL: undefined,
+  SUBDOMAINS: undefined,
   SCHEME: 'https',
   BASE_DOMAIN: 'charitybox.com',
   ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),

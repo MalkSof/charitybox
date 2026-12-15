@@ -3,7 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../lib/api'
 import { login } from '../lib/auth'
-import { BASE_DOMAIN } from '../lib/tenant'
+import { BASE_DOMAIN, SUBDOMAINS } from '../lib/tenant'
 import BrandMark from '../components/BrandMark.vue'
 
 const router = useRouter()
@@ -62,8 +62,9 @@ async function submit() {
         <div>
           <label class="label" for="slug">Tu dirección</label>
           <div class="flex items-center overflow-hidden rounded-xl border border-stone-300 bg-white focus-within:ring-2 focus-within:ring-teal-600/20">
+            <span v-if="!SUBDOMAINS" class="shrink-0 bg-stone-50 px-3 py-2.5 text-sm text-stone-500">{{ BASE_DOMAIN }}/i/</span>
             <input id="slug" v-model="form.slug" class="min-w-0 flex-1 px-3.5 py-2.5 text-sm outline-none" maxlength="63" @input="slugTouched = true" />
-            <span class="shrink-0 bg-stone-50 px-3 py-2.5 text-sm text-stone-500">.{{ BASE_DOMAIN }}</span>
+            <span v-if="SUBDOMAINS" class="shrink-0 bg-stone-50 px-3 py-2.5 text-sm text-stone-500">.{{ BASE_DOMAIN }}</span>
           </div>
           <p v-if="errors.slug" class="error">{{ errors.slug[0] }}</p>
           <p v-else-if="availability" class="mt-1 text-xs" :class="slugOk ? 'text-emerald-600' : 'text-red-600'">

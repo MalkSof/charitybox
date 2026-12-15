@@ -9,6 +9,8 @@ export interface Env {
   ENVIRONMENT: string
   BASE_DOMAIN: string
   SCHEME: string
+  /** "false" mientras no haya dominio propio con wildcard (ej. en workers.dev): las alcancías quedan en /i/{slug} */
+  SUBDOMAINS?: string
   CNAME_TARGET: string
   CUSTOM_DOMAIN_PRICE: string
   CUSTOM_DOMAIN_MONTHS: string

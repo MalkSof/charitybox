@@ -36,6 +36,8 @@
     "ENVIRONMENT": "production",
     "BASE_DOMAIN": "charitybox.com",
     "SCHEME": "https",
+    // "false" mientras se use workers.dev (sin wildcard): alcancías en /i/{slug}
+    "SUBDOMAINS": "true",
     "CNAME_TARGET": "domains.charitybox.com",
     "CUSTOM_DOMAIN_PRICE": "60000",
     "CUSTOM_DOMAIN_MONTHS": "12",

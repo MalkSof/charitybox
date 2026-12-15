@@ -94,7 +94,7 @@ panelRoutes.get('/organizations/:slug/dashboard', async (c) => {
       thank_you_message: org.thank_you_message,
       logo_url: logoUrl(org.logo_key),
       public_url: publicUrl(env, org),
-      subdomain_url: `${env.SCHEME}://${subdomainHost(env, org.slug)}`,
+      subdomain_url: publicUrl(env, { ...org, custom_domain: null }),
       mercadopago_connected: !!org.mp_access_token_enc,
     },
     stats: {

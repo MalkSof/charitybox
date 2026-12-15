@@ -5,7 +5,7 @@ import { all, one, run, type Row } from '../lib/db'
 import { fail } from '../lib/errors'
 import { createPreference, orgAccessToken } from '../lib/mercadopago'
 import { clientIp, limit, limitByIp } from '../lib/ratelimit'
-import { customDomainIsLive, isValidSlug, orgFromHost, publicUrl, subdomainHost } from '../lib/tenant'
+import { customDomainIsLive, isValidSlug, orgFromHost, publicUrl, subdomainHost, subdomainsEnabled } from '../lib/tenant'
 import { fromCents, now, toCents, uuid } from '../lib/util'
 import { body, optionalEmail, optionalText, parse, z } from '../lib/validation'
 
@@ -17,6 +17,7 @@ publicRoutes.get('/config', (c) => {
   const env = c.env
   return c.json({
     base_domain: env.BASE_DOMAIN,
+    subdomains: subdomainsEnabled(env),
     ads: adsConfig(env),
     custom_domain: {
       price: Number(env.CUSTOM_DOMAIN_PRICE),

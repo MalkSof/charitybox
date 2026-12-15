@@ -21,6 +21,20 @@ describe('alcancía pública y resolución de dominios', () => {
     expect((await call('GET', '/public/resolve?host=donar.jabad.org')).status).toBe(404)
   })
 
+  it('sin subdominios (workers.dev) la alcancía queda en /i/{slug}', async () => {
+    const org = await createOrg({ slug: 'kehila' })
+    env.SUBDOMAINS = 'false'
+    env.BASE_DOMAIN = 'charitybox.demo.workers.dev'
+    try {
+      expect((await call('GET', '/public/organizations/kehila')).json.organization.public_url).toBe('https://charitybox.demo.workers.dev/i/kehila')
+      expect((await call('GET', '/public/resolve?host=kehila.charitybox.demo.workers.dev')).status).toBe(404)
+    } finally {
+      env.SUBDOMAINS = undefined
+      env.BASE_DOMAIN = 'charitybox.com'
+    }
+    void org
+  })
+
   it('una institución suspendida no se muestra', async () => {
     const org = await createOrg({ slug: 'cerrada' })
     await env.DB.prepare('UPDATE organizations SET is_active = 0 WHERE id = ?').bind(org.id).run()
