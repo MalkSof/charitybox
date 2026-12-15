@@ -12,13 +12,12 @@ conectada a **MercadoPago**. Es un SaaS multi-institución de Malka Digital:
 
 | Carpeta | Qué es |
 |---|---|
-| `backend/` | API REST en Laravel 13 + Sanctum (tokens). Multi-tenant, MercadoPago, auditoría. |
-| `frontend/` | SPA en Vue 3 + Vite + Tailwind. PWA instalable y lista para empaquetar con Capacitor (Android/iOS). |
-| `deploy/` | Ejemplo de Caddy con subdominios wildcard y TLS on-demand para dominios propios. |
+| `worker/` | API en TypeScript (Hono) sobre **Cloudflare Workers**, con D1 (base SQLite), R2 (logos), Rate Limiting y Cron. Multi-tenant, MercadoPago, auditoría. |
+| `frontend/` | SPA en Vue 3 + Vite + Tailwind. PWA instalable y lista para empaquetar con Capacitor (Android/iOS). El Worker la sirve como estáticos. |
 | `docs/seguridad/` | Matriz de permisos y clasificación de datos (ISO 27001). |
 
-La misma SPA sirve todo: en `charitybox.com` muestra la landing y el panel; en
-`{slug}.charitybox.com` o en un dominio propio muestra la alcancía pública de esa institución.
+Todo corre en un único Worker: `/api/*` es la API y el resto es la SPA. En `charitybox.com` muestra la
+landing y el panel; en `{slug}.charitybox.com` o en un dominio propio, la alcancía pública de esa institución.
 
 ## Funcionalidades
 
@@ -37,57 +36,94 @@ pagos, suspensión de instituciones.
 
 ## Desarrollo local
 
-```bash
-cd backend
-composer install
-cp .env.example .env && php artisan key:generate
-php artisan migrate --seed   # crea la institución "demo" y usuarios de prueba
-php artisan storage:link
-php artisan serve            # http://localhost:8000
-```
+Necesitás Node 22.
 
 ```bash
-cd frontend
-npm install
-cp .env.example .env
-npm run dev                  # http://localhost:5173
+cd frontend && npm install && cp .env.example .env && npm run build && cd ..
+cd worker && npm install && cp .dev.vars.example .dev.vars
 ```
 
-- Landing y panel: http://localhost:5173 — usuario demo `demo@charitybox.test` / `Demo-Charity-2026`
-  (superadmin: `admin@charitybox.test`, misma clave). Solo para desarrollo.
-- Alcancía de una institución en local: http://localhost:5173/i/demo
-- Para probar subdominios reales, apuntá `demo.charitybox.test` a 127.0.0.1, y poné
-  `VITE_BASE_DOMAIN=charitybox.test` / `CHARITYBOX_BASE_DOMAIN=charitybox.test`.
+En `worker/.dev.vars` generá una `ENCRYPTION_KEY` (`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`).
+Después:
 
-Tests: `cd backend && php artisan test`
+```bash
+cd worker
+npm run db:migrate:local
+npm run db:seed:local    # institución "demo" y usuarios de prueba
+npm run dev              # http://localhost:8787 (API + SPA)
+```
+
+Para trabajar en el frontend con recarga en caliente, dejá `npm run dev` del worker corriendo y en otra
+terminal `cd frontend && npm run dev` (http://localhost:5173, manda `/api` al worker).
+
+- Usuario demo `demo@charitybox.test` / `Demo-Charity-2026` (superadmin: `admin@charitybox.test`, misma clave). Solo para desarrollo.
+- Alcancía de una institución en local: http://localhost:8787/i/demo
+
+Tests (usan la base D1 local real y simulan MercadoPago y Cloudflare):
+
+```bash
+cd worker && npm test && npm run typecheck
+```
+
+## Publicar en Cloudflare
+
+Una vez, con una cuenta de Cloudflare donde esté la zona `charitybox.com`:
+
+```bash
+cd worker
+npx wrangler login
+npx wrangler d1 create charitybox          # copiá el database_id en wrangler.jsonc
+npx wrangler r2 bucket create charitybox-logos
+npm run db:migrate:remote
+```
+
+Secretos (nunca van al repositorio):
+
+```bash
+npx wrangler secret put ENCRYPTION_KEY            # 32 bytes en base64
+npx wrangler secret put MP_PLATFORM_ACCESS_TOKEN  # cuenta de Malka Digital que cobra los dominios
+npx wrangler secret put MP_WEBHOOK_SECRET         # firma de webhooks de MercadoPago
+npx wrangler secret put MP_CLIENT_SECRET          # si usás OAuth de MercadoPago
+npx wrangler secret put CF_API_TOKEN              # permiso "SSL and Certificates: Edit" en la zona
+```
+
+En `wrangler.jsonc` completá `MP_CLIENT_ID`, `CF_ZONE_ID`, descomentá `routes` y publicá:
+
+```bash
+npm run deploy    # compila el frontend y sube el Worker
+```
+
+**DNS y dominios**
+
+- `charitybox.com` y `*.charitybox.com`: registros proxied (naranja) a cualquier IP (ej. `192.0.2.1`); el Worker
+  los atiende por las rutas `charitybox.com/*` y `*.charitybox.com/*`. Cloudflare emite el certificado wildcard.
+- Dominios propios (**Cloudflare for SaaS**): en *SSL/TLS → Custom Hostnames* activá el servicio, creá
+  `domains.charitybox.com` (proxied) y configuralo como *fallback origin*. La institución apunta su CNAME a
+  `domains.charitybox.com`; cuando paga y verifica, la API crea el custom hostname y Cloudflare emite el
+  certificado. La ruta `*/*` hace que el Worker atienda esos dominios. Los primeros 100 son gratis, después USD 0,10/mes c/u.
+- Cron diario (`17 6 * * *`): vence dominios impagos (y borra su custom hostname), renueva tokens OAuth de
+  MercadoPago, concilia donaciones pendientes y limpia sesiones vencidas.
+
+**Plan**: alcanza con Workers Free para empezar, pero conviene **Workers Paid (USD 5/mes)**: el hash de
+contraseñas (PBKDF2) usa más CPU que los 10 ms del plan gratis y el login puede fallar con mucha carga.
+
+### Si no conseguís charitybox.com
+
+El dominio es configuración, no código: cambiá `BASE_DOMAIN` y `CNAME_TARGET` (`worker/wrangler.jsonc`),
+las rutas, y `VITE_BASE_DOMAIN` (frontend) por el dominio que compres.
 
 ## MercadoPago
 
 1. **Cobro de donaciones**: cada institución conecta su cuenta.
-   - Con OAuth (recomendado): creá una aplicación en *MercadoPago Developers*, cargá
-     `MP_CLIENT_ID`, `MP_CLIENT_SECRET` y `MP_OAUTH_REDIRECT_URI` (`https://api.charitybox.com/api/mercadopago/oauth/callback`).
+   - Con OAuth (recomendado): creá una aplicación en *MercadoPago Developers*, cargá `MP_CLIENT_ID` y
+     `MP_CLIENT_SECRET`, y registrá la redirect URI `https://charitybox.com/api/mercadopago/oauth/callback`.
      Aparece el botón "Conectar con MercadoPago".
    - Sin OAuth: la institución pega su Access Token de producción (se verifica y se guarda cifrado).
-2. **Webhooks**: las preferencias usan `notification_url` = `MP_WEBHOOK_BASE_URL/api/webhooks/mercadopago/...`.
-   Configurá `MP_WEBHOOK_SECRET` para validar la firma `x-signature`. El backend nunca confía en el
-   cuerpo de la notificación: consulta el pago a la API y verifica referencia y monto.
+2. **Webhooks**: las preferencias usan `notification_url` = `https://charitybox.com/api/webhooks/mercadopago/...`.
+   Configurá `MP_WEBHOOK_SECRET` para validar la firma `x-signature`. La API nunca confía en el
+   cuerpo de la notificación: consulta el pago a MercadoPago y verifica referencia y monto.
 3. **Dominios pagos**: `MP_PLATFORM_ACCESS_TOKEN` es la cuenta de Malka Digital que cobra
-   `CHARITYBOX_CUSTOM_DOMAIN_PRICE` cada `CHARITYBOX_CUSTOM_DOMAIN_MONTHS` meses.
-
-## Producción
-
-- DNS: `charitybox.com`, `*.charitybox.com`, `api.charitybox.com` y `domains.charitybox.com` → servidor.
-- Web server: ver `deploy/Caddyfile` (wildcard por DNS-01 + TLS on-demand validado contra
-  `/api/internal/domain-check`, así solo se emiten certificados para instituciones activas).
-- Backend: `APP_ENV=production`, `APP_DEBUG=false`, `LOG_LEVEL=warning`, base MySQL/PostgreSQL,
-  y el scheduler (`php artisan schedule:run` cada minuto): vence dominios impagos, renueva tokens
-  OAuth de MercadoPago y limpia tokens expirados.
-- Frontend: `npm run build` → servir `frontend/dist` con fallback a `index.html`.
-
-### Si no conseguís charitybox.com
-
-El dominio es configuración, no código: cambiá `CHARITYBOX_BASE_DOMAIN` (backend) y
-`VITE_BASE_DOMAIN` (frontend) por el dominio que compres y todo (subdominios, links, CNAME) se adapta.
+   `CUSTOM_DOMAIN_PRICE` cada `CUSTOM_DOMAIN_MONTHS` meses.
 
 ## App móvil
 
@@ -97,17 +133,14 @@ El frontend ya es PWA (se instala desde el navegador). Para publicar en tiendas 
 cd frontend
 npm install @capacitor/android @capacitor/ios
 npx cap add android   # y/o: npx cap add ios
-npm run cap:sync
+VITE_API_URL=https://charitybox.com/api npm run build
+npx cap sync
 npx cap open android
 ```
 
 La app abre en modo plataforma (landing + panel), ideal para que las instituciones sigan sus
-donaciones desde el celular. Configurá `VITE_API_URL` con la URL pública de la API antes del build.
+donaciones desde el celular. El Worker acepta CORS solo de los orígenes de `CORS_ORIGINS`.
 
 ## Comandos útiles
 
-```bash
-php artisan charitybox:make-superadmin vos@malkadigital.com.ar
-php artisan seguridad:revisar-accesos
-php artisan charitybox:expire-domains
-```
+Ver `docs/seguridad/matriz-permisos.md` para dar permisos de superadmin y revisar accesos.

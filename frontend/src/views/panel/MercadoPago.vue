@@ -57,7 +57,7 @@ async function disconnect() {
         <div class="grid h-12 w-12 place-items-center rounded-xl bg-sky-100 text-xl">💳</div>
         <div>
           <p class="font-bold">{{ st.connected ? 'Cuenta conectada' : 'Sin conectar' }}</p>
-          <p v-if="st.connected" class="text-sm text-stone-500">Desde el {{ fmtDate(st.connected_at) }} · {{ st.method === 'oauth' ? 'Conexión automática' : 'Access Token ' + st.token_hint }}</p>
+          <p v-if="st.connected" class="text-sm text-stone-500">Desde el {{ fmtDate(st.connected_at) }} · {{ st.method === 'oauth' ? 'Conexión automática' : 'Access Token' + (st.account_id ? ' · cuenta ' + st.account_id : '') }}</p>
         </div>
       </div>
 

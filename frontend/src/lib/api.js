@@ -1,4 +1,12 @@
-const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000/api').replace(/\/$/, '')
+// Por defecto la API está en el mismo origen (/api), servida por el Worker.
+// En la app móvil (Capacitor) se define VITE_API_URL con la URL absoluta.
+const API_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '')
+
+// Las rutas de archivos que devuelve la API (ej. logos) son relativas a /api.
+export function assetUrl(path) {
+  if (!path || /^https?:\/\//.test(path)) return path
+  return path.startsWith('/api/') ? API_URL + path.slice(4) : path
+}
 const TOKEN_KEY = 'charitybox_token'
 
 export const tokenStore = {

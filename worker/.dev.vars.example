@@ -1,0 +1,11 @@
+# Copiar a .dev.vars para desarrollo local (nunca commitear .dev.vars)
+ENVIRONMENT=local
+SCHEME=http
+# URL pública local (back_urls de MercadoPago, callback OAuth)
+APP_URL=http://localhost:8787
+# 32 bytes en base64: node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+ENCRYPTION_KEY=
+MP_CLIENT_SECRET=
+MP_PLATFORM_ACCESS_TOKEN=
+MP_WEBHOOK_SECRET=
+CF_API_TOKEN=

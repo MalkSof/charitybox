@@ -1,0 +1,59 @@
+// Configuración del Worker de CharityBox: API (/api/*) + SPA Vue (frontend/dist)
+// para el dominio principal, todos los subdominios y los dominios propios.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "charitybox",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "../frontend/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  // Descomentar al tener el dominio en Cloudflare. La ruta "*/*" atiende los
+  // dominios propios de las instituciones (Cloudflare for SaaS).
+  // "routes": [
+  //   { "pattern": "charitybox.com/*", "zone_name": "charitybox.com" },
+  //   { "pattern": "*.charitybox.com/*", "zone_name": "charitybox.com" },
+  //   { "pattern": "*/*", "zone_name": "charitybox.com" }
+  // ],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "charitybox", "database_id": "REEMPLAZAR_CON_EL_ID_DE_D1", "migrations_dir": "migrations" }
+  ],
+  "r2_buckets": [
+    { "binding": "LOGOS", "bucket_name": "charitybox-logos" }
+  ],
+  "ratelimits": [
+    { "name": "AUTH_LIMITER", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } },
+    { "name": "DONATION_LIMITER", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } },
+    { "name": "PUBLIC_LIMITER", "namespace_id": "1003", "simple": { "limit": 120, "period": 60 } }
+  ],
+  "triggers": { "crons": ["17 6 * * *"] },
+  "observability": { "enabled": true },
+  "vars": {
+    "ENVIRONMENT": "production",
+    "BASE_DOMAIN": "charitybox.com",
+    "SCHEME": "https",
+    "CNAME_TARGET": "domains.charitybox.com",
+    "CUSTOM_DOMAIN_PRICE": "60000",
+    "CUSTOM_DOMAIN_MONTHS": "12",
+    "CURRENCY": "ARS",
+    "MIN_DONATION": "100",
+    "MAX_DONATION": "10000000",
+    "ADS_ENABLED": "true",
+    "AD_BRAND": "Malka Digital",
+    "AD_HEADLINE": "¿Necesitás una web, una app o automatizar tu negocio?",
+    "AD_CTA": "Hablá con Malka Digital",
+    "AD_URL": "https://malkadigital.com.ar",
+    "MP_API_URL": "https://api.mercadopago.com",
+    "MP_AUTH_URL": "https://auth.mercadopago.com.ar/authorization",
+    "MP_CLIENT_ID": "",
+    "CF_ZONE_ID": "",
+    // Orígenes extra permitidos por CORS (app de Capacitor y desarrollo local)
+    "CORS_ORIGINS": "capacitor://localhost,https://localhost,http://localhost:5173"
+  }
+  // Secretos (wrangler secret put ...): ENCRYPTION_KEY, MP_CLIENT_SECRET,
+  // MP_PLATFORM_ACCESS_TOKEN, MP_WEBHOOK_SECRET, CF_API_TOKEN
+}

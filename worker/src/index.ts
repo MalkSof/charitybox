@@ -1,0 +1,58 @@
+import { Hono } from 'hono'
+import { cors } from 'hono/cors'
+import { HTTPException } from 'hono/http-exception'
+import type { AppEnv, Env } from './env'
+import { runDailyJobs } from './cron'
+import { ValidationError } from './lib/errors'
+import { adminRoutes } from './routes/admin'
+import { authRoutes } from './routes/auth'
+import { panelRoutes } from './routes/panel'
+import { publicRoutes } from './routes/public'
+import { webhookRoutes } from './routes/webhooks'
+
+export const app = new Hono<AppEnv>().basePath('/api')
+
+// Headers de seguridad para todas las respuestas de la API
+app.use('*', async (c, next) => {
+  await next()
+  c.header('X-Content-Type-Options', 'nosniff')
+  c.header('X-Frame-Options', 'DENY')
+  c.header('Referrer-Policy', 'strict-origin-when-cross-origin')
+  c.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+  if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-store')
+})
+
+// La SPA usa la API en el mismo dominio. CORS solo para la app móvil (Capacitor) y desarrollo.
+// Sin cookies: la autenticación es por token Bearer.
+app.use('*', (c, next) =>
+  cors({
+    origin: (origin) => (c.env.CORS_ORIGINS.split(',').map((s) => s.trim()).includes(origin) ? origin : null),
+    allowHeaders: ['Authorization', 'Content-Type', 'Accept'],
+    allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    maxAge: 600,
+  })(c, next),
+)
+
+app.get('/health', (c) => c.json({ ok: true }))
+app.route('/', publicRoutes)
+app.route('/', authRoutes)
+app.route('/', webhookRoutes)
+app.route('/', adminRoutes)
+app.route('/', panelRoutes)
+
+app.notFound((c) => c.json({ message: 'No encontrado.' }, 404))
+
+app.onError((err, c) => {
+  if (err instanceof ValidationError) return c.json({ message: err.message, errors: err.errors }, 422)
+  if (err instanceof HTTPException) return c.json({ message: err.message }, err.status)
+  // Nunca se devuelven detalles internos al usuario
+  console.error('Error no controlado', err instanceof Error ? err.message : err)
+  return c.json({ message: 'Ocurrió un error. Probá de nuevo en unos minutos.' }, 500)
+})
+
+export default {
+  fetch: app.fetch,
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(runDailyJobs(env))
+  },
+} satisfies ExportedHandler<Env>

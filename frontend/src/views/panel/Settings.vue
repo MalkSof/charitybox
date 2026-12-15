@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { api } from '../../lib/api'
+import { api, assetUrl } from '../../lib/api'
 import { loadMe } from '../../lib/auth'
 
 const route = useRoute()
@@ -14,7 +14,7 @@ const ok = ref(false)
 onMounted(async () => {
   const { organization: o } = await api(`/organizations/${slug}/dashboard`)
   Object.keys(form).forEach((k) => (form[k] = o[k] ?? form[k]))
-  logo.value = o.logo_url
+  logo.value = assetUrl(o.logo_url)
 })
 
 async function save() {
@@ -33,7 +33,7 @@ async function upload(ev) {
   if (!file) return
   const fd = new FormData()
   fd.append('logo', file)
-  try { logo.value = (await api(`/organizations/${slug}/logo`, { method: 'POST', body: fd })).logo_url } catch (e) { errors.value = e.errors }
+  try { logo.value = assetUrl((await api(`/organizations/${slug}/logo`, { method: 'POST', body: fd })).logo_url) } catch (e) { errors.value = e.errors }
 }
 </script>
 

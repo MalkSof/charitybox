@@ -2,7 +2,7 @@
 import { BASE_DOMAIN } from '../lib/tenant'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { api } from '../lib/api'
+import { api, assetUrl } from '../lib/api'
 import { fmtMoney, fmtDate } from '../lib/format'
 import { applyOrgColor, resolveSlug } from '../lib/publicOrg'
 import AdBanner from '../components/AdBanner.vue'
@@ -82,7 +82,7 @@ async function donate() {
     <header class="relative overflow-hidden bg-brand text-white">
       <div class="absolute inset-0 bg-[radial-gradient(circle_at_20%_0%,rgba(255,255,255,.25),transparent_55%)]" />
       <div class="relative mx-auto flex max-w-5xl flex-col items-center gap-4 px-5 pb-20 pt-10 text-center sm:flex-row sm:text-left">
-        <img v-if="data.organization.logo_url" :src="data.organization.logo_url" alt="" class="h-20 w-20 rounded-2xl bg-white object-contain p-1.5 shadow-lg" />
+        <img v-if="data.organization.logo_url" :src="assetUrl(data.organization.logo_url)" alt="" class="h-20 w-20 rounded-2xl bg-white object-contain p-1.5 shadow-lg" />
         <div v-else class="grid h-20 w-20 place-items-center rounded-2xl bg-white/20 text-3xl font-black shadow-lg">{{ data.organization.name[0] }}</div>
         <div>
           <p class="text-xs font-semibold uppercase tracking-widest text-white/80">Alcancía digital</p>
