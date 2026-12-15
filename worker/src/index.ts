@@ -12,6 +12,18 @@ import { webhookRoutes } from './routes/webhooks'
 
 export const app = new Hono<AppEnv>().basePath('/api')
 
+// Sin dominio propio todavía (BASE_DOMAIN vacío): se usa el host de workers.dev con el que llega
+// el pedido, y las alcancías quedan en /i/{slug}. Solo se aceptan hosts *.workers.dev.
+app.use('*', async (c, next) => {
+  if (!c.env.BASE_DOMAIN) {
+    const host = new URL(c.req.url).hostname.toLowerCase()
+    if (!host.endsWith('.workers.dev')) return c.json({ message: 'Falta configurar BASE_DOMAIN.' }, 503)
+    c.env.BASE_DOMAIN = host
+    c.env.SUBDOMAINS = 'false'
+  }
+  await next()
+})
+
 // Headers de seguridad para todas las respuestas de la API
 app.use('*', async (c, next) => {
   await next()

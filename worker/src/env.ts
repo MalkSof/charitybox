@@ -1,6 +1,7 @@
 export interface Env {
   DB: D1Database
-  LOGOS: R2Bucket
+  /** Opcional: sin el bucket R2 la subida de logos queda deshabilitada */
+  LOGOS?: R2Bucket
   ASSETS?: Fetcher
   AUTH_LIMITER?: RateLimit
   DONATION_LIMITER?: RateLimit

@@ -35,6 +35,29 @@ describe('alcancía pública y resolución de dominios', () => {
     void org
   })
 
+  it('sin BASE_DOMAIN usa el host de workers.dev y rechaza cualquier otro', async () => {
+    await createOrg({ slug: 'kehila' })
+    env.BASE_DOMAIN = ''
+    try {
+      expect((await call('GET', '/public/organizations/kehila', { origin: 'https://evil.example' })).status).toBe(503)
+      expect(env.BASE_DOMAIN).toBe('')
+      const r = await call('GET', '/public/organizations/kehila', { origin: 'https://charitybox.malka.workers.dev' })
+      expect(r.json.organization.public_url).toBe('https://charitybox.malka.workers.dev/i/kehila')
+    } finally {
+      env.BASE_DOMAIN = 'charitybox.com'
+      env.SUBDOMAINS = undefined
+    }
+  })
+
+  it('subir logo sin R2 configurado responde 503 claro', async () => {
+    const org = await createOrg()
+    const { token } = await memberToken(org.id, 'owner')
+    const fd = new FormData()
+    fd.append('logo', new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0])], 'l.png', { type: 'image/png' }))
+    const r = await call('POST', `/organizations/${org.slug}/logo`, { token, raw: fd })
+    expect(r.status).toBe(503)
+  })
+
   it('una institución suspendida no se muestra', async () => {
     const org = await createOrg({ slug: 'cerrada' })
     await env.DB.prepare('UPDATE organizations SET is_active = 0 WHERE id = ?').bind(org.id).run()

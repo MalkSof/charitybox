@@ -39,7 +39,7 @@ beforeEach(async () => {
 
 const ctx = { waitUntil() {}, passThroughOnException() {}, props: {} } as unknown as ExecutionContext
 
-export async function call(method: string, path: string, opts: { body?: unknown; token?: string; headers?: Record<string, string>; raw?: BodyInit } = {}) {
+export async function call(method: string, path: string, opts: { body?: unknown; token?: string; headers?: Record<string, string>; raw?: BodyInit; origin?: string } = {}) {
   const headers: Record<string, string> = { Accept: 'application/json', ...opts.headers }
   if (opts.token) headers.Authorization = `Bearer ${opts.token}`
   let body: BodyInit | undefined = opts.raw
@@ -47,7 +47,7 @@ export async function call(method: string, path: string, opts: { body?: unknown;
     headers['Content-Type'] = 'application/json'
     body = JSON.stringify(opts.body)
   }
-  const res = await app.fetch(new Request(`https://charitybox.com/api${path}`, { method, headers, body }), env, ctx)
+  const res = await app.fetch(new Request(`${opts.origin ?? 'https://charitybox.com'}/api${path}`, { method, headers, body }), env, ctx)
   const text = await res.text()
   let json: any = null
   try {

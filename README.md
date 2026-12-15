@@ -67,6 +67,25 @@ cd worker && npm test && npm run typecheck
 
 ## Publicar en Cloudflare
 
+### Opción rápida: desde GitHub, sin instalar nada
+
+En el panel de Cloudflare: *Workers & Pages → Crear → Importar un repositorio* y elegí este repo.
+
+| Campo | Valor |
+|---|---|
+| Nombre del proyecto | `charitybox` (igual que `name` en `wrangler.jsonc`) |
+| Directorio raíz | `worker` |
+| Comando de build | `npm run cf:build` |
+| Comando de deploy | `npm run cf:deploy` |
+
+En el primer deploy Cloudflare crea la base D1 sola y le aplica las migraciones. Después, en
+*Configuración → Variables y secretos*, agregá el secreto `ENCRYPTION_KEY` (una frase secreta de 32
+caracteres o más; guardala en un gestor de contraseñas: si se pierde, hay que volver a conectar
+MercadoPago en cada institución). Sin dominio propio la app queda en `charitybox.<tu-usuario>.workers.dev`
+y cada alcancía en `/i/<institucion>`. Para logos, activá R2 y descomentá `r2_buckets` en `wrangler.jsonc`.
+
+### Opción manual: con Wrangler
+
 Una vez, con una cuenta de Cloudflare donde esté la zona `charitybox.com`:
 
 ```bash

@@ -20,11 +20,13 @@
   //   { "pattern": "*/*", "zone_name": "charitybox.com" }
   // ],
   "d1_databases": [
-    { "binding": "DB", "database_name": "charitybox", "database_id": "REEMPLAZAR_CON_EL_ID_DE_D1", "migrations_dir": "migrations" }
+    // Sin database_id: Cloudflare crea la base en el primer deploy (aprovisionamiento automático).
+    { "binding": "DB", "database_name": "charitybox", "migrations_dir": "migrations" }
   ],
-  "r2_buckets": [
-    { "binding": "LOGOS", "bucket_name": "charitybox-logos" }
-  ],
+  // Logos: descomentar después de activar R2 en la cuenta (Cloudflare → R2 → Activar).
+  // "r2_buckets": [
+  //   { "binding": "LOGOS", "bucket_name": "charitybox-logos" }
+  // ],
   "ratelimits": [
     { "name": "AUTH_LIMITER", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } },
     { "name": "DONATION_LIMITER", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } },
@@ -34,10 +36,11 @@
   "observability": { "enabled": true },
   "vars": {
     "ENVIRONMENT": "production",
-    "BASE_DOMAIN": "charitybox.com",
+    // Vacío = se usa la dirección *.workers.dev y las alcancías quedan en /i/{slug}.
+    // Con dominio propio: "charitybox.com" y SUBDOMAINS "true" (+ descomentar "routes").
+    "BASE_DOMAIN": "",
     "SCHEME": "https",
-    // "false" mientras se use workers.dev (sin wildcard): alcancías en /i/{slug}
-    "SUBDOMAINS": "true",
+    "SUBDOMAINS": "false",
     "CNAME_TARGET": "domains.charitybox.com",
     "CUSTOM_DOMAIN_PRICE": "60000",
     "CUSTOM_DOMAIN_MONTHS": "12",

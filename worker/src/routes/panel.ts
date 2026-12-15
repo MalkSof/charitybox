@@ -153,10 +153,11 @@ panelRoutes.post('/organizations/:slug/logo', async (c) => {
   const type = imageType(bytes)
   if (!type) invalid('logo', 'La imagen tiene que ser PNG, JPG o WEBP.')
 
+  if (!c.env.LOGOS) fail(503, 'La subida de logos todavía no está habilitada en esta instalación.')
   const key = `${uuid()}.${type!.ext}`
-  await c.env.LOGOS.put(key, bytes, { httpMetadata: { contentType: type!.mime } })
+  await c.env.LOGOS!.put(key, bytes, { httpMetadata: { contentType: type!.mime } })
   await run(c.env, 'UPDATE organizations SET logo_key = ?, updated_at = ? WHERE id = ?', key, now(), org.id)
-  if (org.logo_key) await c.env.LOGOS.delete(org.logo_key)
+  if (org.logo_key) await c.env.LOGOS!.delete(org.logo_key)
   await audit(c, { action: 'organization.logo_updated', organizationId: org.id, subjectType: 'organization', subjectId: org.id })
   return c.json({ logo_url: logoUrl(key) })
 })

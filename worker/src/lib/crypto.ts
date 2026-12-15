@@ -1,3 +1,4 @@
+import { HTTPException } from 'hono/http-exception'
 const enc = new TextEncoder()
 const dec = new TextDecoder()
 
@@ -48,9 +49,19 @@ export async function verifyPassword(password: string, stored: string): Promise<
 }
 
 // --- Cifrado de secretos en reposo: AES-256-GCM ---
+// ENCRYPTION_KEY: 32 bytes en base64, o una frase secreta larga (≥ 32 caracteres) de la que se
+// deriva la clave con SHA-256. Así se puede cargar a mano desde el panel de Cloudflare.
 async function aesKey(secret: string): Promise<CryptoKey> {
-  const raw = unb64(secret)
-  if (raw.length !== 32) throw new Error('ENCRYPTION_KEY tiene que ser de 32 bytes en base64')
+  if (!secret || secret.length < 32) {
+    throw new HTTPException(503, { message: 'Falta configurar ENCRYPTION_KEY en Cloudflare (mínimo 32 caracteres).' })
+  }
+  let raw: Uint8Array
+  try {
+    raw = unb64(secret)
+  } catch {
+    raw = new Uint8Array(0)
+  }
+  if (raw.length !== 32) raw = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret)))
   return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt'])
 }
 

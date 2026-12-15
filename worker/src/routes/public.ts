@@ -184,7 +184,7 @@ pub.get('/donations/:uuid', async (c) => {
 pub.get('/logos/:key', async (c) => {
   const key = c.req.param('key')
   if (!/^[0-9a-f-]{36}\.(png|jpg|webp)$/.test(key)) fail(404, 'No encontrado.')
-  const obj = await c.env.LOGOS.get(key)
+  const obj = c.env.LOGOS ? await c.env.LOGOS.get(key) : null
   if (!obj) fail(404, 'No encontrado.')
   return new Response(obj!.body, {
     headers: {
