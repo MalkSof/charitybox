@@ -1,3 +1,6 @@
 .DS_Store
 .idea
 .vscode
+
+# Restos locales del backend Laravel anterior (reemplazado por worker/)
+backend/
