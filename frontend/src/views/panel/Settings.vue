@@ -1,0 +1,61 @@
+<script setup>
+import { onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { api } from '../../lib/api'
+import { loadMe } from '../../lib/auth'
+
+const route = useRoute()
+const slug = route.params.slug
+const form = reactive({ name: '', description: '', primary_color: '#0f766e', contact_email: '', website: '', thank_you_message: '' })
+const logo = ref(null)
+const errors = ref({})
+const ok = ref(false)
+
+onMounted(async () => {
+  const { organization: o } = await api(`/organizations/${slug}/dashboard`)
+  Object.keys(form).forEach((k) => (form[k] = o[k] ?? form[k]))
+  logo.value = o.logo_url
+})
+
+async function save() {
+  errors.value = {}
+  ok.value = false
+  try {
+    const body = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v === '' ? null : v]))
+    await api(`/organizations/${slug}`, { method: 'PUT', body })
+    ok.value = true
+    loadMe(true)
+  } catch (e) { errors.value = e.errors }
+}
+
+async function upload(ev) {
+  const file = ev.target.files[0]
+  if (!file) return
+  const fd = new FormData()
+  fd.append('logo', file)
+  try { logo.value = (await api(`/organizations/${slug}/logo`, { method: 'POST', body: fd })).logo_url } catch (e) { errors.value = e.errors }
+}
+</script>
+
+<template>
+  <div class="max-w-2xl space-y-6">
+    <div><h1 class="text-2xl font-extrabold">Institución</h1><p class="text-stone-500">Así se ve tu alcancía pública.</p></div>
+    <div class="card flex items-center gap-4">
+      <img v-if="logo" :src="logo" alt="Logo" class="h-16 w-16 rounded-xl object-contain ring-1 ring-stone-200" />
+      <div v-else class="grid h-16 w-16 place-items-center rounded-xl bg-stone-100 text-stone-400">Logo</div>
+      <label class="btn-ghost cursor-pointer">Subir logo<input type="file" accept="image/png,image/jpeg,image/webp" class="hidden" @change="upload" /></label>
+      <p v-if="errors.logo" class="error">{{ errors.logo[0] }}</p>
+    </div>
+    <form class="card space-y-4" @submit.prevent="save">
+      <div><label class="label">Nombre</label><input v-model="form.name" class="input" required maxlength="120" /><p v-if="errors.name" class="error">{{ errors.name[0] }}</p></div>
+      <div><label class="label">Descripción</label><textarea v-model="form.description" rows="3" class="input" maxlength="2000" /></div>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div><label class="label">Color principal</label><div class="flex gap-2"><input v-model="form.primary_color" type="color" class="h-11 w-14 rounded-lg border border-stone-300" /><input v-model="form.primary_color" class="input font-mono" maxlength="7" /></div><p v-if="errors.primary_color" class="error">Color inválido</p></div>
+        <div><label class="label">Email de contacto</label><input v-model="form.contact_email" type="email" class="input" /></div>
+        <div class="sm:col-span-2"><label class="label">Sitio web</label><input v-model="form.website" type="url" class="input" placeholder="https://" /><p v-if="errors.website" class="error">{{ errors.website[0] }}</p></div>
+        <div class="sm:col-span-2"><label class="label">Mensaje de agradecimiento</label><input v-model="form.thank_you_message" class="input" maxlength="500" placeholder="¡Todá rabá por tu tzedaká!" /></div>
+      </div>
+      <div class="flex items-center gap-3"><button class="btn-primary">Guardar</button><span v-if="ok" class="text-sm text-emerald-700">✓ Guardado</span></div>
+    </form>
+  </div>
+</template>

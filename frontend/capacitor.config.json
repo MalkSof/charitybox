@@ -1,0 +1,8 @@
+{
+  "appId": "ar.com.malkadigital.charitybox",
+  "appName": "CharityBox",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}

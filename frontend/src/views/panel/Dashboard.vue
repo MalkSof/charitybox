@@ -1,0 +1,91 @@
+<script setup>
+import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { api } from '../../lib/api'
+import { fmtDateTime, fmtMoney, STATUS_LABELS } from '../../lib/format'
+import { can } from '../../lib/auth'
+
+const route = useRoute()
+const slug = route.params.slug
+const d = ref(null)
+const copied = ref(false)
+onMounted(async () => { d.value = await api(`/organizations/${slug}/dashboard`) })
+
+const max = computed(() => Math.max(1, ...(d.value?.monthly || []).map((m) => m.total)))
+const monthLabel = (m) => new Date(m + '-02').toLocaleDateString('es-AR', { month: 'short' })
+
+async function copy() {
+  await navigator.clipboard.writeText(d.value.organization.public_url)
+  copied.value = true
+  setTimeout(() => (copied.value = false), 1500)
+}
+function shareWhatsapp() {
+  const text = `Sumate con tu aporte a ${d.value.organization.name}: ${d.value.organization.public_url}`
+  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener')
+}
+</script>
+
+<template>
+  <div v-if="d" class="space-y-6">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 class="text-2xl font-extrabold">Hola 👋</h1>
+        <p class="text-stone-500">Así viene la alcancía de {{ d.organization.name }}</p>
+      </div>
+    </div>
+
+    <div v-if="!d.organization.mercadopago_connected" class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200">
+      <p class="text-sm text-amber-900"><strong>Falta un paso:</strong> conectá MercadoPago para empezar a recibir donaciones.</p>
+      <RouterLink v-if="can(slug, 'mercadopago.gestionar')" :to="`/panel/${slug}/mercadopago`" class="btn-primary">Conectar MercadoPago</RouterLink>
+    </div>
+
+    <div class="card flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
+        <p class="text-xs font-semibold uppercase tracking-wide text-stone-500">Tu alcancía está en</p>
+        <a :href="d.organization.public_url" target="_blank" rel="noopener" class="truncate text-lg font-bold text-teal-700 hover:underline">{{ d.organization.public_url.replace('https://', '') }}</a>
+      </div>
+      <div class="flex gap-2">
+        <button class="btn-ghost" @click="copy">{{ copied ? '¡Copiado!' : 'Copiar link' }}</button>
+        <button class="btn-primary !bg-emerald-600" @click="shareWhatsapp">WhatsApp</button>
+      </div>
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="card"><p class="text-sm text-stone-500">Recaudado total</p><p class="mt-1 text-2xl font-extrabold">{{ fmtMoney(d.stats.total) }}</p></div>
+      <div class="card"><p class="text-sm text-stone-500">Este mes</p><p class="mt-1 text-2xl font-extrabold">{{ fmtMoney(d.stats.this_month) }}</p></div>
+      <div class="card"><p class="text-sm text-stone-500">Donaciones</p><p class="mt-1 text-2xl font-extrabold">{{ d.stats.count }}</p></div>
+      <div class="card"><p class="text-sm text-stone-500">Donantes únicos</p><p class="mt-1 text-2xl font-extrabold">{{ d.stats.donors }}</p></div>
+    </div>
+
+    <div class="card">
+      <h2 class="font-bold">Últimos 12 meses</h2>
+      <div class="mt-5 flex h-44 items-end gap-1.5">
+        <div v-for="m in d.monthly" :key="m.month" class="group flex flex-1 flex-col items-center gap-1">
+          <span class="text-[10px] text-stone-500 opacity-0 group-hover:opacity-100">{{ fmtMoney(m.total) }}</span>
+          <div class="w-full rounded-t-md bg-teal-600/80 transition group-hover:bg-teal-700" :style="{ height: Math.max(2, (m.total / max) * 130) + 'px' }" />
+          <span class="text-[10px] capitalize text-stone-500">{{ monthLabel(m.month) }}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold">Movimientos recientes</h2>
+        <RouterLink :to="`/panel/${slug}/donaciones`" class="text-sm font-semibold text-teal-700">Ver todas →</RouterLink>
+      </div>
+      <ul class="mt-3 divide-y divide-stone-100">
+        <li v-for="r in d.recent" :key="r.uuid" class="flex items-center justify-between gap-3 py-2.5 text-sm">
+          <div class="min-w-0">
+            <p class="truncate font-medium">{{ r.is_anonymous ? 'Anónimo' : r.donor_name || 'Sin nombre' }} <span class="text-stone-400">· {{ r.campaign || 'General' }}</span></p>
+            <p class="text-xs text-stone-500">{{ fmtDateTime(r.paid_at || r.created_at) }}</p>
+          </div>
+          <div class="flex shrink-0 items-center gap-2">
+            <span class="rounded-full px-2 py-0.5 text-xs" :class="STATUS_LABELS[r.status]?.[1]">{{ STATUS_LABELS[r.status]?.[0] }}</span>
+            <span class="font-semibold">{{ fmtMoney(r.amount) }}</span>
+          </div>
+        </li>
+        <li v-if="!d.recent.length" class="py-4 text-center text-sm text-stone-500">Todavía no hay donaciones. ¡Compartí tu link!</li>
+      </ul>
+    </div>
+  </div>
+</template>
