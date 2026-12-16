@@ -4,7 +4,7 @@
 // alcancías quedan en /i/{slug}.
 export const ON_WORKERS_DEV = typeof location !== 'undefined' && location.hostname.endsWith('.workers.dev')
 export const SUBDOMAINS = !ON_WORKERS_DEV && import.meta.env.VITE_SUBDOMAINS !== 'false'
-export const BASE_DOMAIN = (ON_WORKERS_DEV ? location.hostname : import.meta.env.VITE_BASE_DOMAIN || 'charitybox.com').toLowerCase()
+export const BASE_DOMAIN = (ON_WORKERS_DEV ? location.hostname : import.meta.env.VITE_BASE_DOMAIN || 'charitybox.app').toLowerCase()
 
 const PLATFORM_HOSTS = new Set([BASE_DOMAIN, `www.${BASE_DOMAIN}`, `app.${BASE_DOMAIN}`, 'localhost', '127.0.0.1'])
 

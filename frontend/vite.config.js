@@ -31,7 +31,7 @@ export default defineConfig({
   // y manda /api al Worker local (npx wrangler dev, puerto 8787).
   server: {
     port: 5173,
-    allowedHosts: ['.' + (process.env.VITE_BASE_DOMAIN || 'charitybox.com')],
+    allowedHosts: ['.' + (process.env.VITE_BASE_DOMAIN || 'charitybox.app')],
     proxy: { '/api': { target: 'http://localhost:8787', changeOrigin: false } },
   },
 })
