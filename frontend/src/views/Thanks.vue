@@ -3,6 +3,7 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../lib/api'
 import { fmtMoney } from '../lib/format'
+import CoinDrop from '../components/CoinDrop.vue'
 
 const route = useRoute()
 const info = ref(null)
@@ -28,7 +29,7 @@ const back = route.params.slug ? `/i/${route.params.slug}` : '/'
   <div class="grid min-h-screen place-items-center p-6">
     <div class="card max-w-md text-center">
       <template v-if="info?.status === 'approved'">
-        <div class="mx-auto grid h-16 w-16 place-items-center rounded-full bg-emerald-100 text-3xl">💛</div>
+        <CoinDrop celebrate :amount="info.amount" />
         <h1 class="mt-4 text-2xl font-extrabold">¡Gracias por tu aporte!</h1>
         <p class="mt-2 text-stone-600">Recibimos {{ fmtMoney(info.amount) }} para {{ info.organization }}.</p>
         <p v-if="info.thank_you_message" class="mt-3 italic text-stone-700">“{{ info.thank_you_message }}”</p>

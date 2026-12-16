@@ -1,11 +1,12 @@
 <script setup>
 import { BASE_DOMAIN } from '../lib/tenant'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, assetUrl } from '../lib/api'
 import { fmtMoney, fmtDate } from '../lib/format'
 import { applyOrgColor, resolveSlug } from '../lib/publicOrg'
 import AdBanner from '../components/AdBanner.vue'
+import CoinDrop from '../components/CoinDrop.vue'
 import ProgressBar from '../components/ProgressBar.vue'
 import NotFound from './NotFound.vue'
 
@@ -17,11 +18,16 @@ const selectedId = ref(null)
 const sending = ref(false)
 const error = ref('')
 const errors = ref({})
+const formEl = ref(null)
+const coin = ref(null)
+const demoDone = ref(false)
 const form = reactive({ amount: null, custom: '', donor_name: '', donor_email: '', message: '', is_anonymous: false })
 
 const campaigns = computed(() => data.value?.campaigns || [])
 const selected = computed(() => campaigns.value.find((c) => c.id === selectedId.value) || campaigns.value[0])
 const finalAmount = computed(() => Number(form.custom || form.amount || 0))
+// La institución de muestra no cobra: deja probar el gesto de donar sin generar un pago.
+const isDemo = computed(() => slug.value === 'demo' && !data.value?.organization.accepts_payments)
 
 onMounted(async () => {
   try {
@@ -43,15 +49,41 @@ function selectCampaign(c) {
   form.custom = ''
 }
 
+// Si el donante vuelve atrás desde MercadoPago, el navegador puede restaurar la página tal cual quedó.
+function onPageShow(e) {
+  if (!e.persisted) return
+  sending.value = false
+  coin.value?.reset()
+}
+onMounted(() => window.addEventListener('pageshow', onPageShow))
+onUnmounted(() => window.removeEventListener('pageshow', onPageShow))
+
+function onCoinDrop() {
+  if (formEl.value.reportValidity()) donate()
+  else coin.value.reset()
+}
+
 function thanksUrl() {
   const base = route.params.slug ? `/i/${slug.value}/gracias` : '/gracias'
   return `${location.origin}${base}`
 }
 
 async function donate() {
+  if (sending.value || finalAmount.value <= 0) return
+  demoDone.value = false
   error.value = ''
   errors.value = {}
   sending.value = true
+  const dropped = coin.value.play()
+  if (isDemo.value) {
+    await dropped
+    demoDone.value = true
+    setTimeout(() => {
+      sending.value = false
+      coin.value?.reset()
+    }, 1800)
+    return
+  }
   try {
     const res = await api(`/public/organizations/${encodeURIComponent(slug.value)}/donations`, {
       method: 'POST',
@@ -65,11 +97,14 @@ async function donate() {
         return_url: thanksUrl(),
       },
     })
+    await dropped
     location.assign(res.checkout_url)
   } catch (e) {
+    await dropped
     error.value = e.message
-    errors.value = e.errors
+    errors.value = e.errors || {}
     sending.value = false
+    coin.value?.reset()
   }
 }
 </script>
@@ -128,13 +163,13 @@ async function donate() {
 
       <!-- Formulario de aporte -->
       <aside class="lg:sticky lg:top-6 lg:self-start">
-        <form class="card space-y-4" @submit.prevent="donate">
+        <form ref="formEl" class="card space-y-4" @submit.prevent="donate">
           <div>
             <p class="text-xs font-semibold uppercase tracking-wide text-stone-500">Tu aporte para</p>
             <p class="text-lg font-bold text-stone-900">{{ selected?.title || data.organization.name }}</p>
           </div>
 
-          <template v-if="data.organization.accepts_payments">
+          <template v-if="data.organization.accepts_payments || isDemo">
             <div class="grid grid-cols-2 gap-2">
               <button
                 v-for="a in selected?.suggested_amounts || []" :key="a" type="button"
@@ -162,8 +197,17 @@ async function donate() {
               </label>
             </div>
             <p v-if="error" class="rounded-xl bg-red-50 p-3 text-sm text-red-700">{{ error }}</p>
+            <div>
+              <p class="text-center text-sm font-medium text-stone-600" aria-live="polite">
+                <template v-if="demoDone">¡Así se siente donar! Es una demo: no se cobró nada.</template>
+                <template v-else-if="sending && !isDemo">Te llevamos a MercadoPago para completar tu aporte…</template>
+                <template v-else-if="finalAmount > 0">Deslizá la moneda hasta la alcancía</template>
+                <template v-else>Elegí un monto para poner tu moneda</template>
+              </p>
+              <CoinDrop ref="coin" class="mt-2" :amount="finalAmount" :disabled="sending || finalAmount <= 0" @drop="onCoinDrop" />
+            </div>
             <button class="btn-primary w-full py-3.5 text-base" :disabled="sending || finalAmount <= 0">
-              {{ sending ? 'Redirigiendo…' : `Donar ${finalAmount > 0 ? fmtMoney(finalAmount) : ''}` }}
+              {{ sending ? 'Un momento…' : `Donar ${finalAmount > 0 ? fmtMoney(finalAmount) : ''}` }}
             </button>
             <p class="flex items-center justify-center gap-1.5 text-xs text-stone-500">
               🔒 Pago seguro con <strong class="text-sky-600">MercadoPago</strong>
