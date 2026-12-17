@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { hmacSha256Hex } from '../src/lib/crypto'
 import { runDailyJobs } from '../src/cron'
+import { app } from '../src/index'
 import { call, createCampaign, createDonation, createOrg, env, jsonResponse, memberToken, mockFetch } from './helpers'
 
 const future = () => new Date(Date.now() + 30 * 86400_000).toISOString()
@@ -49,13 +50,31 @@ describe('alcancía pública y resolución de dominios', () => {
     }
   })
 
-  it('subir logo sin R2 configurado responde 503 claro', async () => {
+  it('sin R2, el logo se guarda en D1, se sirve público y al reemplazarlo se borra el anterior', async () => {
     const org = await createOrg()
     const { token } = await memberToken(org.id, 'owner')
-    const fd = new FormData()
-    fd.append('logo', new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0])], 'l.png', { type: 'image/png' }))
-    const r = await call('POST', `/organizations/${org.slug}/logo`, { token, raw: fd })
-    expect(r.status).toBe(503)
+    const png = (tail: number) => new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, tail])
+    const upload = (bytes: Uint8Array<ArrayBuffer>) => {
+      const fd = new FormData()
+      fd.append('logo', new File([bytes], 'l.png', { type: 'image/png' }))
+      return call('POST', `/organizations/${org.slug}/logo`, { token, raw: fd })
+    }
+    const fetchLogo = (url: string) => app.fetch(new Request(`https://charitybox.com${url}`), env, { waitUntil() {}, passThroughOnException() {}, props: {} } as unknown as ExecutionContext)
+
+    const first = await upload(png(1))
+    expect(first.status).toBe(200)
+    const res = await fetchLogo(first.json.logo_url)
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toBe('image/png')
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(png(1))
+    expect((await call('GET', `/public/organizations/${org.slug}`)).json.organization.logo_url).toBe(first.json.logo_url)
+
+    const second = await upload(png(2))
+    expect((await fetchLogo(first.json.logo_url)).status).toBe(404)
+    expect(new Uint8Array(await (await fetchLogo(second.json.logo_url)).arrayBuffer())).toEqual(png(2))
+
+    const uuid = await createDonation(org.id, { status: 'approved' })
+    expect((await call('GET', `/public/donations/${uuid}`)).json).toMatchObject({ logo_url: second.json.logo_url, primary_color: '#0f766e' })
   })
 
   it('una institución suspendida no se muestra', async () => {

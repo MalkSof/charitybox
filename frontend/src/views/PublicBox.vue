@@ -4,10 +4,12 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, assetUrl } from '../lib/api'
 import { fmtMoney, fmtDate } from '../lib/format'
+import { reducedMotion, vReveal } from '../lib/motion'
 import { applyOrgColor, resolveSlug } from '../lib/publicOrg'
 import AdBanner from '../components/AdBanner.vue'
 import CoinDrop from '../components/CoinDrop.vue'
 import DonorWall from '../components/DonorWall.vue'
+import GoldCoin from '../components/GoldCoin.vue'
 import ProgressBar from '../components/ProgressBar.vue'
 import NotFound from './NotFound.vue'
 
@@ -32,6 +34,7 @@ const selected = computed(() => campaigns.value.find((c) => c.id === selectedId.
 const finalAmount = computed(() => Number(form.custom || form.amount || 0))
 // La institución de muestra no cobra: deja probar el gesto de donar sin generar un pago.
 const isDemo = computed(() => slug.value === 'demo' && !data.value?.organization.accepts_payments)
+const canDonate = computed(() => data.value?.organization.accepts_payments || isDemo.value)
 
 onMounted(async () => {
   try {
@@ -67,11 +70,10 @@ async function openCustom() {
   customEl.value?.focus()
 }
 
-/** Desde las tarjetas de más abajo: elige la alcancía y vuelve a la moneda. */
+/** Desde más abajo en la página: elige la alcancía y vuelve a la moneda. */
 function chooseAndGoUp(c) {
-  selectCampaign(c)
-  const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches
-  window.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'auto' })
+  if (c.id !== selectedId.value) selectCampaign(c)
+  window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' })
 }
 
 // Si el donante vuelve atrás desde MercadoPago, el navegador puede restaurar la página tal cual quedó.
@@ -141,102 +143,107 @@ async function donate() {
 
 <template>
   <NotFound v-if="missing" message="No encontramos esta alcancía." />
-  <div v-else-if="!data" class="grid min-h-screen place-items-center text-stone-400">Cargando…</div>
+  <div v-else-if="!data" class="grid min-h-screen place-items-center">
+    <div role="status"><GoldCoin :size="64" spin aria-hidden="true">$</GoldCoin><span class="sr-only">Cargando…</span></div>
+  </div>
   <div v-else class="min-h-screen">
     <!-- 1. El acto de donar -->
-    <header class="hero text-white">
-      <div class="mx-auto max-w-xl px-4 pb-10 pt-5 text-center">
-        <div class="flex items-center justify-center gap-3">
-          <img v-if="data.organization.logo_url" :src="assetUrl(data.organization.logo_url)" alt="" class="h-12 w-12 rounded-xl bg-white object-contain p-1" />
-          <h1 class="text-2xl font-extrabold [overflow-wrap:anywhere] sm:text-3xl">{{ data.organization.name }}</h1>
-        </div>
+    <header class="hero text-center">
+      <div class="mx-auto max-w-xl px-4 pb-16 pt-5 sm:pt-7">
+        <h1 class="font-display text-3xl font-extrabold leading-tight [overflow-wrap:anywhere] sm:text-[2.75rem]">{{ data.organization.name }}</h1>
 
         <div v-if="campaigns.length > 1" class="mt-3 flex flex-wrap justify-center gap-2" role="group" aria-label="Elegí la alcancía">
           <button
-            v-for="c in campaigns" :key="c.id" type="button" :aria-pressed="selected?.id === c.id" :disabled="sending"
-            class="rounded-full px-3.5 py-1.5 text-sm font-semibold transition"
-            :class="selected?.id === c.id ? 'bg-white text-stone-900' : 'text-white ring-1 ring-white/50 hover:bg-white/15'"
+            v-for="c in campaigns" :key="c.id" type="button" class="pill" :aria-pressed="selected?.id === c.id" :disabled="sending"
             @click="selectCampaign(c)"
           >{{ c.title }}</button>
         </div>
-        <p v-else-if="selected" class="mt-1 font-medium text-white/90">{{ selected.title }}</p>
+        <p v-else-if="selected" class="mt-1 text-white/85">{{ selected.title }}</p>
 
-        <form v-if="data.organization.accepts_payments || isDemo" ref="formEl" class="mt-4" novalidate @submit.prevent="submit">
-          <p class="text-lg font-semibold" aria-live="polite">
+        <form v-if="canDonate" ref="formEl" novalidate @submit.prevent="submit">
+          <p class="mt-4 text-lg font-semibold" aria-live="polite">
             <template v-if="demoDone">¡Así se siente donar! Es una demo: no se cobró nada.</template>
             <template v-else-if="sending && !isDemo">Te llevamos a MercadoPago para completar tu aporte…</template>
             <template v-else-if="finalAmount > 0 || sending">Deslizá la moneda hasta la alcancía</template>
             <template v-else>Elegí un monto para poner tu moneda</template>
           </p>
-          <CoinDrop ref="coin" light class="mt-2" :amount="finalAmount" :disabled="sending || finalAmount <= 0" @drop="submit" />
+          <CoinDrop ref="coin" class="mt-2" :logo="assetUrl(data.organization.logo_url)" :amount="finalAmount" :disabled="sending || finalAmount <= 0" @drop="submit" />
 
           <div class="mt-5 flex flex-wrap justify-center gap-1.5 sm:gap-2" role="group" aria-label="Elegí el monto">
             <button
-              v-for="a in selected?.suggested_amounts || []" :key="a" type="button" :disabled="sending"
-              :aria-pressed="!form.custom && form.amount === a" class="amount-chip"
-              @click="pickAmount(a)"
+              v-for="a in selected?.suggested_amounts || []" :key="a" type="button" class="chip" :disabled="sending"
+              :aria-pressed="!form.custom && form.amount === a" @click="pickAmount(a)"
             >{{ fmtMoney(a) }}</button>
-            <button type="button" class="amount-chip" :aria-pressed="customOpen" :disabled="sending" @click="openCustom">Otro</button>
+            <button type="button" class="chip" :aria-pressed="customOpen" :disabled="sending" @click="openCustom">Otro</button>
           </div>
-          <div v-if="customOpen" class="relative mx-auto mt-3 max-w-60">
-            <label class="sr-only" for="custom">Otro monto</label>
-            <span class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg font-bold text-stone-500">$</span>
-            <input
-              id="custom" ref="customEl" v-model="form.custom" type="number" inputmode="numeric" min="1" placeholder="Monto"
-              class="w-full rounded-xl bg-white py-3 pl-9 pr-4 text-lg font-bold text-stone-900 outline-none focus:ring-4 focus:ring-white/40"
-            />
-          </div>
+          <Transition name="unfold">
+            <div v-if="customOpen" class="relative mx-auto mt-3 max-w-60">
+              <label class="sr-only" for="custom">Otro monto</label>
+              <span class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg font-bold text-stone-500">$</span>
+              <input
+                id="custom" ref="customEl" v-model="form.custom" type="number" inputmode="numeric" min="1" placeholder="Monto"
+                class="w-full rounded-2xl bg-white py-3 pl-9 pr-4 text-lg font-bold text-stone-900 outline-none focus:ring-4 focus:ring-white/40"
+              />
+            </div>
+          </Transition>
 
-          <p v-if="error" role="alert" class="mt-4 rounded-xl bg-red-50 p-3 text-sm font-medium text-red-700">{{ errors.amount?.[0] || error }}</p>
+          <p v-if="error" role="alert" class="mt-4 rounded-2xl bg-red-50 p-3 text-sm font-medium text-red-700">{{ errors.amount?.[0] || error }}</p>
 
-          <button class="mt-4 w-full max-w-sm rounded-2xl bg-white py-3.5 text-lg font-extrabold text-stone-900 shadow-lg transition hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-60" :disabled="sending || finalAmount <= 0">
+          <button class="btn-gold mt-5 w-full max-w-sm" :disabled="sending || finalAmount <= 0">
             {{ sending ? 'Un momento…' : `Donar ${finalAmount > 0 ? fmtMoney(finalAmount) : ''}` }}
           </button>
-          <p class="mt-2 text-xs text-white/85">🔒 Pago seguro con <strong>MercadoPago</strong></p>
+          <p class="mt-4 text-sm text-white/85">Pago seguro con <strong>MercadoPago</strong></p>
 
-          <button type="button" class="mt-3 rounded-lg px-3 py-2 text-sm font-semibold underline decoration-white/50 underline-offset-4 hover:decoration-white" :aria-expanded="detailsOpen" aria-controls="detalles" @click="detailsOpen = !detailsOpen">
+          <button type="button" class="mt-2 rounded-lg px-3 py-2 font-semibold underline decoration-white/40 underline-offset-4 transition hover:decoration-white" :aria-expanded="detailsOpen" aria-controls="detalles" @click="detailsOpen = !detailsOpen">
             {{ detailsOpen ? 'Ocultar mis datos' : 'Agregar mi nombre o una dedicatoria' }}
           </button>
-          <div v-show="detailsOpen" id="detalles" class="mt-2 grid gap-3 rounded-2xl bg-white p-4 text-left text-stone-900 shadow-lg">
-            <input v-model="form.donor_name" class="input" aria-label="Tu nombre" placeholder="Tu nombre (opcional)" maxlength="120" autocomplete="name" />
-            <textarea v-model="form.message" class="input" aria-label="Dedicatoria o mensaje" rows="2" maxlength="500" placeholder="Dedicatoria o mensaje (opcional)" />
-            <div>
-              <input v-model="form.donor_email" type="email" class="input" aria-label="Tu email" placeholder="Tu email para el comprobante (opcional)" maxlength="190" autocomplete="email" />
-              <p v-if="errors.donor_email" class="error">{{ errors.donor_email[0] }}</p>
+          <Transition name="unfold">
+            <div v-show="detailsOpen" id="detalles" class="mt-2 grid gap-3 rounded-3xl bg-white p-4 text-left text-stone-900 shadow-xl">
+              <input v-model="form.donor_name" class="input" aria-label="Tu nombre" placeholder="Tu nombre (opcional)" maxlength="120" autocomplete="name" />
+              <textarea v-model="form.message" class="input" aria-label="Dedicatoria o mensaje" rows="2" maxlength="500" placeholder="Dedicatoria o mensaje (opcional)" />
+              <div>
+                <input v-model="form.donor_email" type="email" class="input" aria-label="Tu email" placeholder="Tu email para el comprobante (opcional)" maxlength="190" autocomplete="email" />
+                <p v-if="errors.donor_email" class="error">{{ errors.donor_email[0] }}</p>
+              </div>
+              <label class="flex items-center gap-2 text-sm text-stone-600">
+                <input v-model="form.is_anonymous" type="checkbox" class="h-4 w-4 accent-[var(--color-brand)]" />
+                Donar de forma anónima
+              </label>
             </div>
-            <label class="flex items-center gap-2 text-sm text-stone-600">
-              <input v-model="form.is_anonymous" type="checkbox" class="h-4 w-4 accent-[var(--color-brand)]" />
-              Donar de forma anónima
-            </label>
-          </div>
+          </Transition>
         </form>
-        <p v-else class="mt-6 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
-          Esta institución todavía está configurando los pagos online. ¡Volvé pronto!
-        </p>
+
+        <template v-else>
+          <CoinDrop class="mt-6" disabled :logo="assetUrl(data.organization.logo_url)" />
+          <p class="mx-auto mt-6 max-w-sm text-lg font-semibold">Muy pronto vas a poder poner tu moneda acá.</p>
+          <p class="mt-1 text-white/85">La institución está terminando de configurar los pagos.</p>
+        </template>
       </div>
     </header>
 
-    <main class="mx-auto max-w-5xl space-y-12 px-4 py-10">
-      <!-- 2. Quiénes donaron -->
-      <DonorWall :donations="data.recent_donations" :campaigns="campaigns" />
+    <main class="relative -mt-8 rounded-t-[2rem] bg-stone-50">
+      <div class="mx-auto max-w-5xl space-y-16 px-4 py-12">
+        <!-- 2. Quiénes donaron -->
+        <DonorWall :donations="data.recent_donations" :campaigns="campaigns" :can-donate="canDonate" @donate="chooseAndGoUp(selected)" />
 
-      <!-- 3. Para qué se junta -->
-      <section aria-labelledby="causas">
-        <h2 id="causas" class="text-center text-2xl font-extrabold text-stone-900 sm:text-3xl">A dónde va tu moneda</h2>
-        <p v-if="data.organization.description" class="mx-auto mt-1 max-w-2xl text-center text-stone-500">{{ data.organization.description }}</p>
-        <div class="mt-6 grid gap-4" :class="campaigns.length > 1 ? 'sm:grid-cols-2' : 'mx-auto max-w-xl'">
-          <article v-for="c in campaigns" :key="c.id" class="card flex flex-col">
-            <h3 class="text-lg font-bold text-stone-900">{{ c.title }}</h3>
-            <p v-if="c.description" class="mt-1 whitespace-pre-line text-sm text-stone-600">{{ c.description }}</p>
-            <div class="mt-auto pt-4"><ProgressBar :raised="c.raised" :goal="c.goal_amount" :donors="c.donors_count" /></div>
-            <p v-if="c.ends_at" class="mt-2 text-xs text-stone-500">Cierra el {{ fmtDate(c.ends_at) }}</p>
-            <button type="button" class="btn-ghost mt-4" :disabled="sending" :aria-label="`Poner una moneda en ${c.title}`" @click="chooseAndGoUp(c)">Poner una moneda acá</button>
-          </article>
-        </div>
-        <p v-if="!campaigns.length" class="card text-center text-stone-500">Esta institución todavía no abrió alcancías.</p>
-      </section>
+        <!-- 3. Para qué se junta -->
+        <section v-if="campaigns.length" aria-labelledby="causas">
+          <h2 id="causas" v-reveal class="title">A dónde va tu moneda</h2>
+          <p v-if="data.organization.description" v-reveal="80" class="mx-auto mt-2 max-w-2xl text-center text-lg text-stone-600">{{ data.organization.description }}</p>
+          <div class="mt-7 grid gap-4" :class="campaigns.length > 1 ? 'sm:grid-cols-2' : 'mx-auto max-w-xl'">
+            <article v-for="(c, i) in campaigns" :key="c.id" v-reveal="(i % 2) * 100" class="cause">
+              <h3 class="font-display text-xl font-bold text-stone-900">{{ c.title }}</h3>
+              <p v-if="c.description" class="mt-1 whitespace-pre-line text-stone-600">{{ c.description }}</p>
+              <div v-if="c.raised > 0 || c.goal_amount" class="mt-auto pt-5"><ProgressBar :raised="c.raised" :goal="c.goal_amount" :donors="c.donors_count" /></div>
+              <p v-if="c.ends_at" class="mt-2 text-sm text-stone-500">Cierra el {{ fmtDate(c.ends_at) }}</p>
+              <button v-if="canDonate" type="button" class="btn-ghost mt-5 py-3" :disabled="sending" :aria-label="`Poner una moneda en ${c.title}`" @click="chooseAndGoUp(c)">Poner una moneda acá</button>
+            </article>
+          </div>
+        </section>
+        <p v-else class="text-center text-stone-500">Esta institución todavía no abrió alcancías.</p>
 
-      <AdBanner :ad="data.ads" />
+        <AdBanner :ad="data.ads" />
+      </div>
     </main>
 
     <footer class="border-t border-stone-200 bg-white">
@@ -253,17 +260,26 @@ async function donate() {
 </template>
 
 <style scoped>
-.hero {
-  background:
-    radial-gradient(circle at 50% 38%, rgb(255 255 255 / .2), transparent 48%),
-    linear-gradient(to bottom, color-mix(in srgb, var(--color-brand) 88%, black), color-mix(in srgb, var(--color-brand) 62%, black));
+.pill { border-radius: 9999px; padding: .4rem 1rem; font-size: .9375rem; font-weight: 600; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .4); transition: background .2s, color .2s, box-shadow .2s; }
+.pill:hover { background: rgb(255 255 255 / .14); }
+.pill[aria-pressed="true"] { background: #fff; color: #1c1917; box-shadow: none; }
+.chip {
+  border-radius: 1rem; padding: .7rem .95rem; font-family: var(--font-display); font-weight: 700; font-size: 1rem; white-space: nowrap;
+  background: rgb(255 255 255 / .13); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .16); transition: background .2s, color .2s, transform .2s;
 }
-.amount-chip {
-  border-radius: .875rem; padding: .625rem .875rem; font-weight: 700; font-size: .9375rem;
-  color: #fff; background: rgb(255 255 255 / .14); transition: background .15s, color .15s;
+.chip:hover { background: rgb(255 255 255 / .24); }
+.chip:active { transform: scale(.95); }
+.chip[aria-pressed="true"] { background: #fff; color: #1c1917; }
+@media (max-width: 639px) {
+  .chip { padding: .7rem .42rem; font-size: .84rem; }
+  .pill { padding: .35rem .8rem; font-size: .875rem; }
 }
-.amount-chip:hover { background: rgb(255 255 255 / .26); }
-.amount-chip[aria-pressed="true"] { background: #fbbf24; color: #451a03; }
-@media (max-width: 639px) { .amount-chip { padding: .625rem .5rem; font-size: .84rem; } }
-.hero button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.hero button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.cause {
+  display: flex; flex-direction: column; padding: 1.5rem; border-radius: 1.5rem; background: #fff;
+  box-shadow: 0 0 0 1px rgb(231 229 228 / .8), 0 14px 30px -20px rgb(28 25 23 / .3);
+}
+.unfold-enter-active, .unfold-leave-active { transition: opacity .25s, transform .3s cubic-bezier(.2, .9, .3, 1.2); }
+.unfold-enter-from, .unfold-leave-to { opacity: 0; transform: translateY(-10px) scale(.98); }
+@media (prefers-reduced-motion: reduce) { .unfold-enter-active, .unfold-leave-active { transition: none; } }
 </style>

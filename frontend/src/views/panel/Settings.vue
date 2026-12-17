@@ -3,6 +3,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, assetUrl } from '../../lib/api'
 import { loadMe } from '../../lib/auth'
+import { prepareLogo } from '../../lib/logo'
 
 const route = useRoute()
 const slug = route.params.slug
@@ -32,8 +33,15 @@ async function upload(ev) {
   const file = ev.target.files[0]
   if (!file) return
   const fd = new FormData()
-  fd.append('logo', file)
-  try { logo.value = assetUrl((await api(`/organizations/${slug}/logo`, { method: 'POST', body: fd })).logo_url) } catch (e) { errors.value = e.errors }
+  errors.value = {}
+  fd.append('logo', await prepareLogo(file))
+  try {
+    logo.value = assetUrl((await api(`/organizations/${slug}/logo`, { method: 'POST', body: fd })).logo_url)
+  } catch (e) {
+    errors.value = { logo: [e.message], ...e.errors }
+  } finally {
+    ev.target.value = ''
+  }
 }
 </script>
 

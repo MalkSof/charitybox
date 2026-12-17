@@ -9,7 +9,7 @@
 | Tokens de sesión del panel | api_tokens | Sensible | Solo se guarda el SHA-256; vencen a los 30 días |
 | Secretos de la plataforma (MP, Cloudflare, cifrado) | — | Sensible | `wrangler secret put`, nunca en el repositorio ni en `wrangler.jsonc` |
 | Datos de tarjeta / cuenta bancaria | — | — | **Nunca pasan por CharityBox**: los procesa MercadoPago (Checkout Pro) |
-| Nombre, logo, colores, alcancías | organizations / campaigns / R2 | Público | Logos validados por contenido (PNG/JPG/WebP, ≤ 1 MB) |
+| Nombre, logo, colores, alcancías | organizations / campaigns / logos (D1 o R2) | Público | Logos validados por contenido (PNG/JPG/WebP, ≤ 1 MB) |
 | Log de auditoría | audit_logs | Interno | Append-only: triggers de la base rechazan UPDATE y DELETE |
 
 Retención: las instituciones y alcancías usan soft delete (`deleted_at`). Las donaciones no se borran

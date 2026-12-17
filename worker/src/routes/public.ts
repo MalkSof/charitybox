@@ -3,6 +3,7 @@ import type { AppEnv, Env } from '../env'
 import { adsConfig, appUrl, DEFAULT_SUGGESTED, isLocal } from '../env'
 import { all, one, run, type Row } from '../lib/db'
 import { fail } from '../lib/errors'
+import { getLogo } from '../lib/logos'
 import { createPreference, orgAccessToken } from '../lib/mercadopago'
 import { clientIp, limit, limitByIp } from '../lib/ratelimit'
 import { customDomainIsLive, isValidSlug, orgFromHost, publicUrl, subdomainHost, subdomainsEnabled } from '../lib/tenant'
@@ -173,23 +174,31 @@ pub.get('/donations/:uuid', async (c) => {
   if (!/^[0-9a-f-]{36}$/i.test(id)) fail(404, 'No encontrada.')
   const d = await one(
     c.env,
-    `SELECT d.status, d.amount_cents, o.name, o.thank_you_message FROM donations d
+    `SELECT d.status, d.amount_cents, o.name, o.thank_you_message, o.primary_color, o.logo_key FROM donations d
        JOIN organizations o ON o.id = d.organization_id WHERE d.uuid = ?`,
     id,
   )
   if (!d) fail(404, 'No encontrada.')
-  return c.json({ status: d!.status, amount: fromCents(d!.amount_cents), organization: d!.name, thank_you_message: d!.thank_you_message })
+  return c.json({
+    status: d!.status,
+    amount: fromCents(d!.amount_cents),
+    organization: d!.name,
+    thank_you_message: d!.thank_you_message,
+    primary_color: d!.primary_color,
+    logo_url: logoUrl(d!.logo_key),
+  })
 })
 
 pub.get('/logos/:key', async (c) => {
   const key = c.req.param('key')
   if (!/^[0-9a-f-]{36}\.(png|jpg|webp)$/.test(key)) fail(404, 'No encontrado.')
-  const obj = c.env.LOGOS ? await c.env.LOGOS.get(key) : null
-  if (!obj) fail(404, 'No encontrado.')
-  return new Response(obj!.body, {
+  const logo = await getLogo(c.env, key)
+  if (!logo) fail(404, 'No encontrado.')
+  return new Response(logo!.body, {
     headers: {
-      'Content-Type': obj!.httpMetadata?.contentType ?? 'application/octet-stream',
-      'Cache-Control': 'public, max-age=86400',
+      'Content-Type': logo!.mime,
+      // Cada subida genera una clave nueva: el contenido de una clave nunca cambia.
+      'Cache-Control': 'public, max-age=31536000, immutable',
       'X-Content-Type-Options': 'nosniff',
     },
   })

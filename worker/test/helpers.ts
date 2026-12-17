@@ -17,6 +17,7 @@ export const env: Env = {
   SUBDOMAINS: undefined,
   SCHEME: 'https',
   BASE_DOMAIN: 'charitybox.com',
+  CNAME_TARGET: 'domains.charitybox.com',
   ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
   MP_WEBHOOK_SECRET: undefined,
   MP_PLATFORM_ACCESS_TOKEN: undefined,
@@ -31,7 +32,7 @@ beforeEach(async () => {
   setFetcher(() => Promise.reject(new Error('fetch externo no simulado en el test')))
   // audit_logs es append-only (la base no permite borrarlo): se deja.
   await env.DB.batch(
-    ['api_tokens', 'donations', 'platform_payments', 'campaigns', 'organization_user', 'organizations', 'users'].map((t) =>
+    ['logos', 'api_tokens', 'donations', 'platform_payments', 'campaigns', 'organization_user', 'organizations', 'users'].map((t) =>
       env.DB.prepare(`DELETE FROM ${t}`),
     ),
   )

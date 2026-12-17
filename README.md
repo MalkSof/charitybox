@@ -82,7 +82,8 @@ En el primer deploy Cloudflare crea la base D1 sola y le aplica las migraciones.
 *Configuración → Variables y secretos*, agregá el secreto `ENCRYPTION_KEY` (una frase secreta de 32
 caracteres o más; guardala en un gestor de contraseñas: si se pierde, hay que volver a conectar
 MercadoPago en cada institución). Sin dominio propio la app queda en `charitybox.<tu-usuario>.workers.dev`
-y cada alcancía en `/i/<institucion>`. Para logos, activá R2 y descomentá `r2_buckets` en `wrangler.jsonc`.
+y cada alcancía en `/i/<institucion>`. Los logos se guardan en D1; si preferís R2, activalo
+y descomentá `r2_buckets` en `wrangler.jsonc`.
 
 ### Opción manual: con Wrangler
 

@@ -6,6 +6,7 @@ import { orgFor, requireAuth } from '../lib/auth'
 import { all, one, run, updateSet, type Row } from '../lib/db'
 import { createCustomHostname, deleteCustomHostname, isDomainReady } from '../lib/domains'
 import { fail, invalid } from '../lib/errors'
+import { deleteLogo, putLogo } from '../lib/logos'
 import { authorizationUrl, createPreference, platformToken, storeCredentials, verifyToken } from '../lib/mercadopago'
 import { customDomainIsLive, publicUrl, subdomainHost } from '../lib/tenant'
 import { csvCell, fromCents, maskEmail, normalizeDomain, now, slugify, toCents, uuid } from '../lib/util'
@@ -153,11 +154,10 @@ panelRoutes.post('/organizations/:slug/logo', async (c) => {
   const type = imageType(bytes)
   if (!type) invalid('logo', 'La imagen tiene que ser PNG, JPG o WEBP.')
 
-  if (!c.env.LOGOS) fail(503, 'La subida de logos todavía no está habilitada en esta instalación.')
   const key = `${uuid()}.${type!.ext}`
-  await c.env.LOGOS!.put(key, bytes, { httpMetadata: { contentType: type!.mime } })
+  await putLogo(c.env, key, bytes, type!.mime)
   await run(c.env, 'UPDATE organizations SET logo_key = ?, updated_at = ? WHERE id = ?', key, now(), org.id)
-  if (org.logo_key) await c.env.LOGOS!.delete(org.logo_key)
+  if (org.logo_key) await deleteLogo(c.env, org.logo_key)
   await audit(c, { action: 'organization.logo_updated', organizationId: org.id, subjectType: 'organization', subjectId: org.id })
   return c.json({ logo_url: logoUrl(key) })
 })
