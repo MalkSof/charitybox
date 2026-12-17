@@ -2,6 +2,16 @@ const money = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS
 export const fmtMoney = (n) => money.format(Number(n || 0))
 export const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('es-AR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—')
 export const fmtDateTime = (d) => (d ? new Date(d).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : '—')
+const relative = new Intl.RelativeTimeFormat('es-AR', { numeric: 'auto' })
+/** "hace 5 minutos", "ayer", "hace 3 días"; pasado el mes, la fecha. */
+export function fmtAgo(d) {
+  if (!d) return ''
+  const min = Math.max(0, Math.round((Date.now() - new Date(d)) / 60000))
+  if (min < 1) return 'recién'
+  if (min < 60) return relative.format(-min, 'minute')
+  if (min < 1440) return relative.format(-Math.floor(min / 60), 'hour')
+  return min < 43200 ? relative.format(-Math.floor(min / 1440), 'day') : fmtDate(d)
+}
 export const pct = (raised, goal) => (goal ? Math.min(100, Math.round((Number(raised) / Number(goal)) * 100)) : null)
 
 export const STATUS_LABELS = {

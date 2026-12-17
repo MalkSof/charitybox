@@ -10,6 +10,8 @@ const props = defineProps({
   disabled: Boolean,
   /** Pantalla de gracias: la moneda cae sola y salen corazones */
   celebrate: Boolean,
+  /** Alcancía blanca, para ponerla sobre el color de la institución */
+  light: Boolean,
 })
 const emit = defineEmits(['drop'])
 
@@ -108,15 +110,15 @@ defineExpose({ play, reset })
 </script>
 
 <template>
-  <div class="stage" :class="{ near }">
+  <div class="stage" :class="{ near, light }">
     <svg v-for="layer in ['back', 'front']" :key="layer" :ref="(el) => (layer === 'back' ? (boxBack = el) : (boxFront = el))"
       class="box" :class="layer" viewBox="0 0 200 130" width="200" height="130" aria-hidden="true">
-      <rect x="18" y="22" width="164" height="106" rx="16" class="fill-brand" />
+      <rect x="18" y="22" width="164" height="106" rx="16" class="paint" />
       <rect x="18" y="22" width="164" height="16" fill="#000" opacity=".16" />
-      <rect x="8" y="0" width="184" height="30" rx="11" class="fill-brand" />
+      <rect x="8" y="0" width="184" height="30" rx="11" class="paint" />
       <rect x="8" y="0" width="184" height="30" rx="11" fill="#fff" opacity=".16" />
       <rect x="52" y="10" width="96" height="9" rx="4.5" fill="#1c1917" opacity=".85" />
-      <path d="M100 104c-17-11-25-19-25-29a13 13 0 0 1 25-6 13 13 0 0 1 25 6c0 10-8 18-25 29z" fill="#fff" opacity=".92" />
+      <path class="heart" d="M100 104c-17-11-25-19-25-29a13 13 0 0 1 25-6 13 13 0 0 1 25 6c0 10-8 18-25 29z" />
     </svg>
 
     <button
@@ -138,6 +140,13 @@ defineExpose({ play, reset })
 .stage { position: relative; height: 270px; overflow: hidden; user-select: none; }
 .box { position: absolute; left: calc(50% - 100px); top: 140px; transform-origin: 50% 100%; pointer-events: none; }
 .box.back { z-index: 1; }
+/* El corazón se ve a través de las dos capas: va opaco para que no se note el empalme. */
+.paint { fill: var(--color-brand); }
+.heart { fill: #fff; }
+.light .paint { fill: #fff; }
+.light .heart { fill: var(--color-brand); }
+.light .hearts span { color: #fff; }
+.light .coin:focus-visible { outline-color: #fff; }
 /* Todo lo que está por delante de la ranura tapa a la moneda cuando cae. */
 .box.front { z-index: 3; clip-path: inset(14px 0 0 0); }
 
