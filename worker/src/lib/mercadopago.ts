@@ -20,6 +20,7 @@ async function mpFetch(env: Env, token: string, path: string, init: RequestInit 
   const headers = new Headers(init.headers)
   headers.set('Authorization', `Bearer ${token}`)
   headers.set('Accept', 'application/json')
+  headers.set('User-Agent', 'CharityBox/1.0')
   if (init.body) headers.set('Content-Type', 'application/json')
   return http(`${env.MP_API_URL}${path}`, { ...init, headers })
 }
@@ -32,6 +33,23 @@ export async function orgAccessToken(env: Env, org: Row): Promise<string> {
 export function platformToken(env: Env): string {
   if (!env.MP_PLATFORM_ACCESS_TOKEN) fail(503, 'El cobro de la plataforma no está configurado.')
   return env.MP_PLATFORM_ACCESS_TOKEN!
+}
+
+/**
+ * Por qué MercadoPago rechazó un pedido, para el log: sus códigos y un mensaje corto. La respuesta de
+ * error no trae credenciales; los emails se tapan por si repite un dato del donante.
+ */
+async function rejectionReason(res: Response): Promise<string> {
+  const text = await res.text().catch(() => '')
+  let body: Row | null = null
+  try {
+    body = JSON.parse(text)
+  } catch {
+    return `sin JSON (${res.headers.get('Content-Type') ?? 'sin tipo'})`
+  }
+  const causes = Array.isArray(body?.cause) ? body.cause.map((c: Row) => c?.code).filter(Boolean).join(',') : ''
+  const message = String(body?.message ?? '').replace(/\S+@\S+/g, '[email]').slice(0, 160)
+  return [body?.code ?? body?.error, body?.blocked_by, causes, message].filter(Boolean).join(' | ')
 }
 
 /** Crea una preferencia de Checkout Pro. */
@@ -52,7 +70,9 @@ export async function createPreference(env: Env, token: string, p: PreferenceInp
     headers: { 'X-Idempotency-Key': p.externalReference },
   })
   if (!res.ok) {
-    console.error('MercadoPago preference error', res.status)
+    console.error('MercadoPago preference error', res.status, await rejectionReason(res))
+    // 401/403: MercadoPago no deja cobrar con esa cuenta o credencial. Reintentar no lo arregla.
+    if (res.status === 401 || res.status === 403) fail(422, 'Esta institución todavía no puede recibir pagos por MercadoPago. Avisale para que revise su cuenta.')
     fail(502, 'No se pudo iniciar el pago con MercadoPago.')
   }
   const data = (await res.json()) as { id: string; init_point: string }

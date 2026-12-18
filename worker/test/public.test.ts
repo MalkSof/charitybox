@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { hmacSha256Hex } from '../src/lib/crypto'
 import { runDailyJobs } from '../src/cron'
 import { app } from '../src/index'
@@ -116,6 +116,39 @@ describe('alcancía pública y resolución de dominios', () => {
 
     const d = await env.DB.prepare('SELECT status, amount_cents, donor_email, mp_preference_id FROM donations').first()
     expect(d).toEqual({ status: 'pending', amount_cents: 180000, donor_email: 'leo@example.com', mp_preference_id: 'pref-1' })
+  })
+
+  it('si MercadoPago no deja cobrar con esa cuenta, lo explica, registra el motivo y cancela la donación', async () => {
+    const org = await createOrg({ mpToken: 'TEST-1' })
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockFetch(() => jsonResponse({ code: 'PA_UNAUTHORIZED_RESULT_FROM_POLICIES', blocked_by: 'PolicyAgent', message: 'At least one policy returned UNAUTHORIZED. leo@example.com', status: 403 }, 403))
+
+    const r = await call('POST', `/public/organizations/${org.slug}/donations`, { body: { amount: 1000, donor_email: 'leo@example.com' } })
+    expect(r.status).toBe(422)
+    expect(r.json.message).toContain('todavía no puede recibir pagos')
+    expect(logged).toHaveBeenCalledWith('MercadoPago preference error', 403, 'PA_UNAUTHORIZED_RESULT_FROM_POLICIES | PolicyAgent | At least one policy returned UNAUTHORIZED. [email]')
+    expect(await env.DB.prepare('SELECT status FROM donations').first()).toEqual({ status: 'cancelled' })
+
+    mockFetch(() => new Response('<html>blocked</html>', { status: 500, headers: { 'Content-Type': 'text/html' } }))
+    expect((await call('POST', `/public/organizations/${org.slug}/donations`, { body: { amount: 1000 } })).status).toBe(502)
+    expect(logged).toHaveBeenLastCalledWith('MercadoPago preference error', 500, 'sin JSON (text/html)')
+    logged.mockRestore()
+  })
+
+  it('el pago llega a MercadoPago con el nombre que eligió la institución', async () => {
+    const org = await createOrg({ mpToken: 'TEST-1' })
+    const c = await createCampaign(org.id, 'Alcancía general')
+    const calls = mockFetch((url) => (url.endsWith('/checkout/preferences') ? jsonResponse({ id: 'pref-1', init_point: 'https://mp.test/checkout' }) : undefined))
+    const donate = (body: object) => call('POST', `/public/organizations/${org.slug}/donations`, { body: { amount: 1000, ...body } })
+
+    await donate({ campaign_id: c })
+    await env.DB.prepare("UPDATE organizations SET payment_label = 'Pushke Anoji' WHERE id = ?").bind(org.id).run()
+    await donate({ campaign_id: c })
+    await donate({})
+
+    const titles = calls.map((x) => x.body.items[0].title)
+    expect(titles[0]).toMatch(/^Alcancía general - /)
+    expect(titles.slice(1)).toEqual(['Pushke Anoji - Alcancía general', 'Pushke Anoji'])
   })
 
   it('no se puede donar a una alcancía de otra institución', async () => {

@@ -24,6 +24,21 @@ describe('panel: permisos e IDOR', () => {
     expect((await call('PUT', `/organizations/${other.slug}`, { token, body: { name: 'Hackeada' } })).status).toBe(403)
   })
 
+  it('el nombre de los pagos se guarda, se puede borrar y no se pisa al editar otra cosa', async () => {
+    const org = await createOrg()
+    const { token } = await memberToken(org.id, 'admin')
+    const save = (body: object) => call('PUT', `/organizations/${org.slug}`, { token, body })
+    const label = async () => (await call('GET', `/organizations/${org.slug}/dashboard`, { token })).json.organization.payment_label
+
+    expect((await save({ payment_label: ' Pushke Anoji ' })).status).toBe(200)
+    expect(await label()).toBe('Pushke Anoji')
+    await save({ description: 'Otra cosa' })
+    expect(await label()).toBe('Pushke Anoji')
+    expect((await save({ payment_label: 'x'.repeat(61) })).status).toBe(422)
+    await save({ payment_label: '' })
+    expect(await label()).toBeNull()
+  })
+
   it('no se puede editar ni borrar una alcancía de otra institución (IDOR)', async () => {
     const mine = await createOrg()
     const other = await createOrg()

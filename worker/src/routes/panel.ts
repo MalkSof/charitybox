@@ -93,6 +93,7 @@ panelRoutes.get('/organizations/:slug/dashboard', async (c) => {
       contact_email: org.contact_email,
       website: org.website,
       thank_you_message: org.thank_you_message,
+      payment_label: org.payment_label,
       logo_url: logoUrl(org.logo_key),
       public_url: publicUrl(env, org),
       subdomain_url: publicUrl(env, { ...org, custom_domain: null }),
@@ -121,10 +122,11 @@ panelRoutes.put('/organizations/:slug', async (c) => {
       contact_email: optionalEmail(),
       website: optionalUrl(),
       thank_you_message: optionalText(500),
+      payment_label: optionalText(60),
     }),
     await body(c.req),
   )
-  const fields = ['name', 'description', 'primary_color', 'contact_email', 'website', 'thank_you_message']
+  const fields = ['name', 'description', 'primary_color', 'contact_email', 'website', 'thank_you_message', 'payment_label']
   const { sql, params } = updateSet(data, fields)
   if (sql) await run(c.env, `UPDATE organizations SET ${sql}, updated_at = ? WHERE id = ?`, ...params, now(), org.id)
   const changed = Object.keys(data).filter((k) => fields.includes(k))

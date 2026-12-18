@@ -7,7 +7,7 @@ import { prepareLogo } from '../../lib/logo'
 
 const route = useRoute()
 const slug = route.params.slug
-const form = reactive({ name: '', description: '', primary_color: '#0f766e', contact_email: '', website: '', thank_you_message: '' })
+const form = reactive({ name: '', description: '', primary_color: '#0f766e', contact_email: '', website: '', thank_you_message: '', payment_label: '' })
 const logo = ref(null)
 const errors = ref({})
 const ok = ref(false)
@@ -62,6 +62,12 @@ async function upload(ev) {
         <div><label class="label">Email de contacto</label><input v-model="form.contact_email" type="email" class="input" /></div>
         <div class="sm:col-span-2"><label class="label">Sitio web</label><input v-model="form.website" type="url" class="input" placeholder="https://" /><p v-if="errors.website" class="error">{{ errors.website[0] }}</p></div>
         <div class="sm:col-span-2"><label class="label">Mensaje de agradecimiento</label><input v-model="form.thank_you_message" class="input" maxlength="500" placeholder="¡Todá rabá por tu tzedaká!" /></div>
+        <div class="sm:col-span-2">
+          <label class="label" for="payment-label">Nombre de las donaciones en MercadoPago</label>
+          <input id="payment-label" v-model="form.payment_label" class="input" maxlength="60" :placeholder="`Ej: Pushke ${form.name}`" />
+          <p class="mt-1 text-sm text-stone-500">Con este nombre te llega cada donación, para distinguirla del resto de tus cobros. También lo ve el donante al pagar.</p>
+          <p v-if="errors.payment_label" class="error">{{ errors.payment_label[0] }}</p>
+        </div>
       </div>
       <div class="flex items-center gap-3"><button class="btn-primary">Guardar</button><span v-if="ok" class="text-sm text-emerald-700">✓ Guardado</span></div>
     </form>

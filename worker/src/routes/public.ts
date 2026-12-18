@@ -105,6 +105,15 @@ pub.get('/organizations/:slug', async (c) => {
   })
 })
 
+/**
+ * Título del pago: es lo que la institución ve en la actividad y los mails de MercadoPago. Si eligió un
+ * nombre propio va primero, para reconocer sus donaciones aunque el texto se corte.
+ */
+function paymentTitle(org: Row, campaign: Row | null): string {
+  if (org.payment_label) return [org.payment_label, campaign?.title].filter(Boolean).join(' - ')
+  return `${campaign?.title ?? 'Donación'} - ${org.name}`
+}
+
 pub.post('/organizations/:slug/donations', async (c) => {
   await limit(c.env, 'DONATION_LIMITER', clientIp(c))
   const env = c.env
@@ -152,7 +161,7 @@ pub.post('/organizations/:slug/donations', async (c) => {
   const backUrl = safeReturnUrl(env, org, data.return_url ?? null) + '?' + new URLSearchParams({ donacion: ref })
   try {
     const pref = await createPreference(env, await orgAccessToken(env, org), {
-      title: `${campaign?.title ?? 'Donación'} - ${org.name}`,
+      title: paymentTitle(org, campaign),
       amount: amountCents / 100,
       currency: env.CURRENCY,
       externalReference: ref,
