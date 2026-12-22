@@ -7,6 +7,7 @@ import { fmtMoney, fmtDate } from '../lib/format'
 import { reducedMotion, vReveal } from '../lib/motion'
 import { applyOrgColor, resolveSlug } from '../lib/publicOrg'
 import AdBanner from '../components/AdBanner.vue'
+import { PROMOS, promoUrl } from '../lib/promos'
 import CoinDrop from '../components/CoinDrop.vue'
 import DonorWall from '../components/DonorWall.vue'
 import GoldCoin from '../components/GoldCoin.vue'
@@ -242,7 +243,7 @@ async function donate() {
         </section>
         <p v-else class="text-center text-stone-500">Esta institución todavía no abrió alcancías.</p>
 
-        <AdBanner :ad="data.ads" />
+        <AdBanner :ad="data.ads" place="alcancia" />
       </div>
     </main>
 
@@ -251,7 +252,8 @@ async function donate() {
         <p>Alcancía digital de <strong>{{ data.organization.name }}</strong></p>
         <p>
           Hecho con <a :href="`https://${BASE_DOMAIN}`" class="font-semibold text-teal-700 hover:underline">CharityBox</a>
-          por <a :href="data.ads?.url" target="_blank" rel="noopener" class="font-semibold text-stone-700 hover:underline">Malka Digital</a>
+          por <a :href="promoUrl(PROMOS.malka, 'footer')" target="_blank" rel="noopener" class="font-semibold text-stone-700 hover:underline">Malka Digital</a>
+          · <a :href="promoUrl(PROMOS.parnasa, 'footer')" target="_blank" rel="noopener" class="font-semibold text-sky-700 hover:underline">Llevá tu maaser con Parnasá</a>
           · <a :href="`https://${BASE_DOMAIN}/registro`" class="hover:underline">Creá la tuya gratis</a>
         </p>
       </div>

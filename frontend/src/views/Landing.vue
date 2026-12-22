@@ -6,6 +6,7 @@ import { BASE_DOMAIN } from '../lib/tenant'
 import { auth, loadMe } from '../lib/auth'
 import BrandMark from '../components/BrandMark.vue'
 import AdBanner from '../components/AdBanner.vue'
+import { PROMOS, promoUrl } from '../lib/promos'
 
 const cfg = ref(null)
 onMounted(async () => {
@@ -136,11 +137,12 @@ const features = [
     </section>
 
     <section class="mx-auto max-w-6xl px-5 pb-16">
-      <AdBanner :ad="cfg?.ads" />
+      <AdBanner :ad="cfg?.ads" place="landing" :only="['malka', 'parnasa']" />
     </section>
 
     <footer class="border-t border-stone-200 bg-white py-8 text-center text-sm text-stone-500">
-      CharityBox es un producto de <a :href="cfg?.ads?.url || '#'" target="_blank" rel="noopener" class="font-semibold text-stone-700 hover:underline">Malka Digital</a>
+      CharityBox es un producto de <a :href="promoUrl(PROMOS.malka, 'landing-footer')" target="_blank" rel="noopener" class="font-semibold text-stone-700 hover:underline">Malka Digital</a>
+      · Probá también <a :href="promoUrl(PROMOS.parnasa, 'landing-footer')" target="_blank" rel="noopener" class="font-semibold text-sky-700 hover:underline">Parnasá</a>, para llevar tu maaser
     </footer>
   </div>
 </template>

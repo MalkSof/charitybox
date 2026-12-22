@@ -1,4 +1,5 @@
 <script setup>
+import { PROMOS, promoUrl } from '../lib/promos'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { auth, can, logout, orgBySlug } from '../lib/auth'
@@ -54,6 +55,15 @@ async function salir() {
             <span class="w-4 text-center">{{ l.icon }}</span>{{ l.label }}
           </RouterLink>
         </nav>
+        <a :href="promoUrl(PROMOS.malka, 'panel')" target="_blank" rel="noopener sponsored" class="mt-6 block rounded-xl bg-stone-900 p-3 text-white hover:bg-stone-800">
+          <p class="text-[10px] font-semibold uppercase tracking-widest text-amber-300">Malka Digital</p>
+          <p class="mt-0.5 text-sm font-semibold leading-snug">¿Tu institución necesita una web, una app o un sistema?</p>
+          <p class="mt-1 text-xs text-amber-300">Hablemos →</p>
+        </a>
+        <a :href="promoUrl(PROMOS.parnasa, 'panel')" target="_blank" rel="noopener sponsored" class="mt-2 block rounded-xl bg-sky-50 p-3 ring-1 ring-sky-100 hover:bg-sky-100">
+          <p class="text-[10px] font-semibold uppercase tracking-widest text-sky-700">Parnasá</p>
+          <p class="mt-0.5 text-sm font-semibold leading-snug text-sky-950">Tu maaser y tu presupuesto, en orden y con IA</p>
+        </a>
         <div class="mt-6 space-y-2 border-t border-stone-100 pt-4 text-sm">
           <a :href="org.public_url" target="_blank" rel="noopener" class="block truncate px-3 text-teal-700 hover:underline">Ver alcancía ↗</a>
           <RouterLink v-if="auth.user?.is_superadmin" to="/admin" class="block px-3 text-stone-600 hover:underline">Admin plataforma</RouterLink>
