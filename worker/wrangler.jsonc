@@ -12,13 +12,15 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
-  // Descomentar al tener el dominio en Cloudflare. La ruta "*/*" atiende los
-  // dominios propios de las instituciones (Cloudflare for SaaS).
-  // "routes": [
-  //   { "pattern": "charitybox.com/*", "zone_name": "charitybox.com" },
-  //   { "pattern": "*.charitybox.com/*", "zone_name": "charitybox.com" },
-  //   { "pattern": "*/*", "zone_name": "charitybox.com" }
-  // ],
+  // charitybox.app (plataforma) y {institucion}.charitybox.app (alcancías).
+  // Al activar dominios propios (Cloudflare for SaaS) agregar:
+  //   { "pattern": "*/*", "zone_name": "charitybox.app" }
+  // workers.dev sigue activo: atiende los links viejos (los redirige) y los webhooks de pagos iniciados antes de la mudanza.
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "charitybox.app/*", "zone_name": "charitybox.app" },
+    { "pattern": "*.charitybox.app/*", "zone_name": "charitybox.app" }
+  ],
   "d1_databases": [
     // Sin database_id: Cloudflare crea la base en el primer deploy (aprovisionamiento automático).
     { "binding": "DB", "database_name": "charitybox", "migrations_dir": "migrations" }
@@ -37,11 +39,11 @@
   "vars": {
     "ENVIRONMENT": "production",
     // Vacío = se usa la dirección *.workers.dev y las alcancías quedan en /i/{slug}.
-    // Con dominio propio: "charitybox.com" y SUBDOMAINS "true" (+ descomentar "routes").
-    "BASE_DOMAIN": "",
+    // Con dominio propio: el dominio y SUBDOMAINS "true" (+ "routes").
+    "BASE_DOMAIN": "charitybox.app",
     "SCHEME": "https",
-    "SUBDOMAINS": "false",
-    "CNAME_TARGET": "domains.charitybox.com",
+    "SUBDOMAINS": "true",
+    "CNAME_TARGET": "domains.charitybox.app",
     "CUSTOM_DOMAIN_PRICE": "60000",
     "CUSTOM_DOMAIN_MONTHS": "12",
     "CURRENCY": "ARS",
