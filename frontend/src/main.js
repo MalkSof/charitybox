@@ -1,6 +1,9 @@
 import { createApp } from 'vue'
+import { movedUrl } from './lib/moved'
 import App from './App.vue'
 import { router } from './router'
 import './style.css'
 
-createApp(App).use(router).mount('#app')
+const moved = movedUrl()
+if (moved) location.replace(moved)
+else createApp(App).use(router).mount('#app')
