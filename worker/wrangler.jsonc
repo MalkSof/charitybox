@@ -10,7 +10,7 @@
     "directory": "../frontend/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/manifest.webmanifest", "/apple-touch-icon.png"]
   },
   // charitybox.app (plataforma) y {institucion}.charitybox.app (alcancías).
   // Al activar dominios propios (Cloudflare for SaaS) agregar:

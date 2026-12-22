@@ -9,18 +9,10 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg'],
-      manifest: {
-        name: 'CharityBox',
-        short_name: 'CharityBox',
-        description: 'Alcancía digital para instituciones, conectada a MercadoPago',
-        lang: 'es-AR',
-        theme_color: '#0f766e',
-        background_color: '#fafaf9',
-        display: 'standalone',
-        start_url: '/',
-        icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
-      },
+      includeAssets: ['icon.svg', 'icon-192.png', 'icon-512.png'],
+      // El manifest es un archivo propio (public/manifest.webmanifest) y no se precachea: en el subdominio
+      // de cada institución lo reemplaza el Worker con su nombre e ícono.
+      manifest: false,
       workbox: {
         // La API nunca se cachea: los montos y estados tienen que ser siempre actuales.
         navigateFallbackDenylist: [/^\/api\//],

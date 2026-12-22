@@ -156,10 +156,22 @@ panelRoutes.post('/organizations/:slug/logo', async (c) => {
   const type = imageType(bytes)
   if (!type) invalid('logo', 'La imagen tiene que ser PNG, JPG o WEBP.')
 
+  // Ícono cuadrado para la pantalla de inicio (opcional; lo arma el panel en el navegador). iOS solo acepta PNG.
+  const iconFile = form?.get('icon')
+  let iconBytes: Uint8Array | null = null
+  if (iconFile && typeof iconFile !== 'string') {
+    if ((iconFile as File).size > 512 * 1024) invalid('logo', 'El ícono no puede pesar más de 512 KB.')
+    iconBytes = new Uint8Array(await (iconFile as File).arrayBuffer())
+    if (imageType(iconBytes)?.ext !== 'png') invalid('logo', 'El ícono tiene que ser PNG.')
+  }
+
   const key = `${uuid()}.${type!.ext}`
+  const iconKey = iconBytes ? `${uuid()}.png` : null
   await putLogo(c.env, key, bytes, type!.mime)
-  await run(c.env, 'UPDATE organizations SET logo_key = ?, updated_at = ? WHERE id = ?', key, now(), org.id)
+  if (iconBytes) await putLogo(c.env, iconKey!, iconBytes, 'image/png')
+  await run(c.env, 'UPDATE organizations SET logo_key = ?, icon_key = COALESCE(?, icon_key), updated_at = ? WHERE id = ?', key, iconKey, now(), org.id)
   if (org.logo_key) await deleteLogo(c.env, org.logo_key)
+  if (iconKey && org.icon_key) await deleteLogo(c.env, org.icon_key)
   await audit(c, { action: 'organization.logo_updated', organizationId: org.id, subjectType: 'organization', subjectId: org.id })
   return c.json({ logo_url: logoUrl(key) })
 })

@@ -3,6 +3,7 @@ import { cors } from 'hono/cors'
 import { HTTPException } from 'hono/http-exception'
 import type { AppEnv, Env } from './env'
 import { runDailyJobs } from './cron'
+import { APP_ICON_PATHS, appIconResponse } from './lib/appIcon'
 import { ValidationError } from './lib/errors'
 import { adminRoutes } from './routes/admin'
 import { authRoutes } from './routes/auth'
@@ -63,7 +64,10 @@ app.onError((err, c) => {
 })
 
 export default {
-  fetch: app.fetch,
+  fetch(req: Request, env: Env, ctx: ExecutionContext) {
+    if (env.ASSETS && APP_ICON_PATHS.has(new URL(req.url).pathname)) return appIconResponse(req, env)
+    return app.fetch(req, env, ctx)
+  },
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(runDailyJobs(env))
   },
