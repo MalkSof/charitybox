@@ -8,6 +8,10 @@
   --font-sans: "Figtree Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
+/* Registradas como color para que el fondo pueda pasar suavemente de un tono a otro. */
+@property --hero-from { syntax: '<color>'; inherits: true; initial-value: #0f766e; }
+@property --hero-to { syntax: '<color>'; inherits: true; initial-value: #063b37; }
+
 /* Fondo de la alcancía pública. Los tonos salen del color de la institución (ver applyOrgColor). */
 .hero {
   position: relative; isolation: isolate; overflow: hidden; color: #fff;

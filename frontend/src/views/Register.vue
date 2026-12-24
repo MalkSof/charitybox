@@ -1,8 +1,9 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { api } from '../lib/api'
 import { login } from '../lib/auth'
+import { toSlug } from '../lib/slug'
 import { BASE_DOMAIN, SUBDOMAINS } from '../lib/tenant'
 import BrandMark from '../components/BrandMark.vue'
 
@@ -15,8 +16,6 @@ const slugTouched = ref(false)
 const availability = ref(null)
 let t = null
 
-const toSlug = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50)
-
 watch(() => form.organization_name, (v) => { if (!slugTouched.value) form.slug = toSlug(v) })
 watch(() => form.slug, (v) => {
   clearTimeout(t)
@@ -26,6 +25,10 @@ watch(() => form.slug, (v) => {
     availability.value = await api(`/slug-availability?slug=${encodeURIComponent(v)}`).catch(() => null)
   }, 350)
 })
+// Si viene de la portada, ya escribió el nombre de su institución.
+const { nombre } = useRoute().query
+if (typeof nombre === 'string') form.organization_name = nombre.slice(0, 120)
+
 const slugOk = computed(() => availability.value?.available)
 
 async function submit() {
