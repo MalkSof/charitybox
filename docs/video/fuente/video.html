@@ -1,0 +1,204 @@
+<!doctype html><html lang="es-AR"><meta charset="utf-8"><title>CharityBox</title>
+<style>
+@font-face{font-family:Bri;src:url(assets/bri.woff2);font-weight:200 800;font-stretch:75% 100%}
+@font-face{font-family:Fig;src:url(assets/fig.woff2);font-weight:300 900}
+*{box-sizing:border-box;margin:0}
+body{width:var(--W);height:var(--H);overflow:hidden;position:relative;font-family:Fig;color:#1c1917;background:#0f766e}
+.abs,.bg{position:absolute}.bg{inset:0}
+.txt{position:absolute;font-family:Bri;font-weight:800;line-height:1.04;letter-spacing:-.022em;text-wrap:balance}
+.txt .w{display:inline-block;overflow:hidden;vertical-align:top;padding:.06em .04em .16em;margin:-.06em -.04em -.16em}
+.txt .w>i{display:inline-block;font-style:normal}
+.sub{font-family:Fig;font-weight:600;letter-spacing:-.005em;line-height:1.25}
+/* pantalla */
+#screen{position:absolute;overflow:hidden}
+.herobg{position:absolute;inset:0}
+#ui{position:absolute;width:390px;height:800px;transform-origin:0 0;color:#fff;text-align:center}
+#ui .a{position:absolute;left:0;right:0}
+.pills,.chips{display:flex;justify-content:center;gap:8px}
+.pill{border-radius:99px;padding:5.6px 12.8px;font-size:14px;font-weight:600;box-shadow:inset 0 0 0 1.5px rgb(255 255 255/.4)}
+.pill.on{background:#fff;color:#1c1917;box-shadow:none}
+.chips{gap:6px}
+.chip{border-radius:16px;padding:11px 6.7px;font:700 13.4px/20px Bri;white-space:nowrap;background:rgb(255 255 255/.13);box-shadow:inset 0 0 0 1px rgb(255 255 255/.16)}
+.chip.on{background:#fff;color:#1c1917}
+.gold-btn{margin:0 16px;height:56px;display:grid;place-items:center;border-radius:16px;font:800 18px Bri;color:#451a03;background:linear-gradient(#fde68a,#fbbf24);box-shadow:inset 0 1px 0 #fffbeb,0 4px 0 #b45309,0 14px 28px rgb(0 0 0/.22)}
+/* alcancía (igual que CoinDrop.vue) */
+.stage{position:absolute;width:300px;height:356px;transform-origin:0 0}
+.rays{position:absolute;left:50%;top:165px;width:1300px;height:1300px;margin:-650px 0 0 -650px;background:repeating-conic-gradient(rgb(255 240 200/.17) 0 9deg,transparent 9deg 22.5deg);-webkit-mask:radial-gradient(closest-side,#000 8%,rgb(0 0 0/.5) 38%,transparent 88%)}
+.ground{position:absolute;left:25px;top:328px;width:250px;height:30px;background:radial-gradient(closest-side,rgb(0 0 0/.42),transparent)}
+.box{position:absolute;left:40px;top:150px;width:220px;height:196px;transform-origin:50% 100%}
+.box.front{clip-path:inset(15px -10px -10px)}
+.box svg{display:block}
+.plate{position:absolute;inset:54px 22px 8px;display:grid;place-items:center}
+.glow{position:absolute;left:50%;top:165px;width:230px;height:150px;margin:-112px 0 0 -115px;background:radial-gradient(50% 62% at 50% 76%,rgb(254 240 138/.95),rgb(251 191 36/.4) 45%,transparent 72%);mix-blend-mode:screen;transform-origin:50% 76%}
+.coin{position:absolute;left:108px;top:8px;width:84px;height:84px}
+.gold{position:relative;display:grid;width:var(--s);height:var(--s);padding:calc(var(--s)*.065);border-radius:50%;background:repeating-conic-gradient(#b45309 0 3deg,#fbbf24 3deg 7.5deg);box-shadow:0 calc(var(--s)*.048) 0 #92400e,0 calc(var(--s)*.19) calc(var(--s)*.31) rgb(0 0 0/.3)}
+.disc{display:grid;place-items:center;align-content:center;border-radius:50%;font-family:Bri;font-weight:800;line-height:1;color:#78350f;text-shadow:0 1px 0 rgb(255 251 235/.75);background:radial-gradient(circle at 32% 24%,#fffbeb,#fde68a 26%,#fbbf24 62%,#e08a0b);box-shadow:inset 0 0 0 calc(var(--s)*.022) #fef3c7,inset 0 0 0 calc(var(--s)*.045) rgb(180 83 9/.55),inset 0 calc(var(--s)*-.06) calc(var(--s)*.1) rgb(146 64 14/.35)}
+.disc small{font-size:14px;opacity:.8}
+.spark{position:absolute;left:150px;top:163px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fffbeb,#fbbf24 70%)}
+.plus{position:absolute;left:150px;top:119px;font:800 30px Bri;color:#fde68a;white-space:nowrap;text-shadow:0 2px 12px rgb(0 0 0/.45)}
+#finger{position:absolute;width:46px;height:46px;border-radius:50%;background:rgb(255 255 255/.5);box-shadow:0 0 0 2px #fff,0 6px 16px rgb(0 0 0/.35)}
+#dash{position:absolute;left:0;top:0;width:390px;height:800px;overflow:hidden;background:#fafaf9}
+#dash img{width:390px;display:block}
+#bar{position:absolute;display:grid;place-items:center;border-radius:99px;background:#fff;font:700 40px Fig;letter-spacing:-.01em;color:#57534e;box-shadow:0 24px 50px -16px rgb(28 25 23/.45);white-space:nowrap}
+.step{position:absolute;display:flex;align-items:center;font-family:Bri;font-weight:800;letter-spacing:-.02em;color:#451a03;white-space:nowrap}
+#brand{position:absolute;display:flex;align-items:center;font-weight:800;color:#fff;letter-spacing:-.01em}
+#cta{position:absolute;display:grid;place-items:center;border-radius:36px;font:800 64px Bri;letter-spacing:-.015em;color:#451a03;background:linear-gradient(#fde68a,#fbbf24);box-shadow:inset 0 2px 0 #fffbeb,0 10px 0 #b45309,0 34px 60px rgb(0 0 0/.28)}
+</style>
+<body><script>
+const Q=new URLSearchParams(location.search),V=Q.get('o')!=='h',W=V?1080:1920,H=V?1920:1080
+document.documentElement.style.cssText=`--W:${W}px;--H:${H}px`
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),mix=(a,b,p)=>a+(b-a)*p
+const io=x=>x<.5?4*x**3:1-(-2*x+2)**3/2,out=x=>1-(1-x)**4,inn=x=>x**3
+const back=x=>1+2.4*(x-1)**3+1.4*(x-1)**2
+const P=(t,a,d,e=out)=>e(clamp((t-a)/d))
+const el=(cls,par=document.body,html='')=>{const e=document.createElement('div');if(cls[0]=='#')e.id=cls.slice(1);else e.className=cls;e.innerHTML=html;par.append(e);return e}
+const S=(e,o)=>Object.assign(e.style,o),show=(e,v)=>e.style.display=v?'':'none'
+const DUR=36
+/* fondos: cada escena entra como un círculo que crece */
+const PH=V?{x:540,y:1222,s:1.54}:{x:1390,y:540,s:1.2}
+const BG=[[0,'#0f766e'],[4.5,'#fbbf24',0],[9.5,'#bfdbfe'],[10.7,'#fecdd3'],[11.9,'#ddd6fe'],[13.1,'#99f6e4'],[14.35,'#0f766e',1],[19.0,'#a7f3e4',1],[23.9,'#fbbf24',1],[28.7,'#0f766e',1]].map(([t,c,o])=>({t,c,e:S(el('bg'),{background:c==='#0f766e'?'radial-gradient(120% 90% at 50% 0%,#0f766e,#063b37)':c}),o}))
+BG.forEach((b,i)=>{b.e=document.querySelectorAll('.bg')[i]})
+/* textos */
+const TX=V?{x:70,w:940,b:530,fs:98,al:'center'}:{x:130,w:850,b:null,fs:104,al:'left'}
+const texts=[]
+function text(s,a,z,o={}){const e=el('txt '+(o.cls||''));e.innerHTML=s.split(' ').map(w=>`<span class="w"><i>${w}</i></span>`).join(' ')
+ S(e,{left:(o.x??TX.x)+'px',width:(o.w??TX.w)+'px',textAlign:o.al??TX.al,fontSize:(o.fs??TX.fs)+'px',color:o.c||'#fff',zIndex:o.z??5});texts.push({e,a,z,o,w:[...e.querySelectorAll('i')]});return e}
+const st={}
+const grp=[]
+function head(a,z,c,main,sub,o={}){const m=text(main,a,z,{c,...o}),s=sub&&text(sub,a+.35,z,{c,cls:'sub',fs:V?42:40,...(o.sub||{})});grp.push({m,s,o})}
+head(-.45,4.55,'#fff','La alcancía de siempre,')
+head(4.95,9.5,'#451a03','ahora en el celular de todos.','Deslizan la moneda y pagan con MercadoPago.')
+head(9.7,14.05,'#1c1917','Cada institución, con su nombre y sus colores.')
+head(19.3,23.9,'#063b37','Seguí cada aporte desde tu panel.','Donaciones, donantes y campañas, siempre a mano.')
+head(24.0,28.7,'#451a03','Empezás en tres pasos.')
+/* pantalla + ui */
+const scr=el('#screen');scr.style.zIndex=4
+const h0=el('herobg',scr),h1=el('herobg',scr),ui=el('#ui',scr)
+const hero=(f,t)=>`radial-gradient(120% 90% at 50% 0%,${f},${t})`
+const ORG=[{n:'Comedor Demo',p:['Tzedaká general','Viandas'],f:'#0f766e',t:'#083b37',u:'tucomedor'},
+{n:'Escuela Demo',p:['Becas','Útiles escolares'],f:'#1d4ed8',t:'#0f276c',u:'tuescuela'},
+{n:'Shul Demo',p:['Kimjá de Pesaj','Tzedaká'],f:'#9f1239',t:'#50091d',u:'tushul'},
+{n:'Fundación Demo',p:['Abrigo','Viandas'],f:'#6d28d9',t:'#37146d',u:'tufundacion'},
+{n:'Tu institución',p:['Tzedaká general','Tu campaña'],f:'#0f766e',t:'#083b37',u:'tuinstitucion'}]
+const OT=[0,9.6,10.8,12,13.2]
+let id=0
+function stage(par){const s=el('stage',par),k='g'+id++
+ const svg=l=>`<svg viewBox="0 0 220 196" width="220" height="196"><defs>
+<linearGradient id="b${k+l}" x1="0" x2="1"><stop offset="0" stop-color="#dcdad6"/><stop offset=".14" stop-color="#fff"/><stop offset=".84" stop-color="#fff"/><stop offset="1" stop-color="#d6d3ce"/></linearGradient>
+<linearGradient id="l${k+l}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#e4e1dc"/></linearGradient>
+<linearGradient id="t${k+l}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#d9d5cf"/><stop offset="1" stop-color="#f4f2ef"/></linearGradient>
+<linearGradient id="r${k+l}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#b45309"/><stop offset=".5" stop-color="#fcd34d"/><stop offset="1" stop-color="#d97706"/></linearGradient>
+<linearGradient id="s${k+l}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#292524" stop-opacity=".26"/><stop offset="1" stop-color="#292524" stop-opacity="0"/></linearGradient></defs>
+<path d="M16 40h188v136a20 20 0 0 1-20 20H36a20 20 0 0 1-20-20z" fill="url(#b${k+l})"/><path d="M16 46h188v16H16z" fill="url(#s${k+l})"/><path d="M33 0h154q9 0 13 8l12 22H8L20 8q4-8 13-8z" fill="url(#t${k+l})"/><rect x="4" y="28" width="212" height="22" rx="8" fill="url(#l${k+l})"/><rect x="53" y="7" width="114" height="16" rx="8" fill="url(#r${k+l})"/><rect x="57" y="10" width="106" height="10" rx="5" fill="#1c1917"/></svg>`
+ const o={s,rays:el('rays',s),gr:el('ground',s),bk:el('box back',s,svg('b')),coin:el('coin',s,'<div class="gold" style="--s:84px"><div class="disc"><small>$</small><span></span></div></div>'),fr:el('box front',s,svg('f')+'<div class="plate"><svg viewBox="0 0 64 60" width="74"><path d="M32 58C12 43 2 32 2 18A16 16 0 0 1 32 10 16 16 0 0 1 62 18C62 32 52 43 32 58z"/></svg></div>'),gl:el('glow',s),sp:[...Array(26)].map(()=>el('spark',s)),pl:el('plus',s)}
+ o.num=o.coin.querySelector('span');o.heart=o.fr.querySelector('.plate path');return o}
+const f$=n=>n.toLocaleString('es-AR')
+/* drops: momentos en que la moneda toca la ranura. opt.home: queda flotando antes de caer */
+function draw(o,t,drops,{color='#0f766e',coin=null}={}){
+ o.rays.style.transform=`rotate(${t*4}deg)`;o.heart.setAttribute('fill',color)
+ const last=[...drops].reverse().find(d=>t>=d.t),next=drops.find(d=>t<d.t)
+ const q=last?t-last.t:9
+ // aplastamiento
+ const k=q<.7?Math.exp(-q*6)*Math.sin(q*22):0,tr=`scale(${1+k*.09},${1-k*.13}) rotate(${-k*1.2}deg)`
+ o.bk.style.transform=o.fr.style.transform=tr
+ let c=coin,near=0
+ if(!c&&next){const u=next.t-t; // 0 = ranura
+  const T0=next.lead??.95
+  if(u<T0){const x=T0-u
+   const pop=clamp(x/.35),fall=clamp((x-(T0-.26))/.26)
+   c={x:0,y:mix(28,84,inn(fall))-(1-pop)*14-Math.sin(clamp((x-(T0-.5))/.24)*Math.PI)*12,s:Math.max(0,back(pop)),r:0,a:next.a,ry:0};near=fall}}
+ if(q<.16){c={x:0,y:mix(84,168,q/.16),s:1,a:last.a}}
+ if(c&&c.y>=167)c=null
+ show(o.coin,!!c);if(c){o.coin.style.transform=`translate(${c.x}px,${c.y}px) rotate(${c.r||0}deg) scale(${c.s??1}) scaleX(${Math.abs(Math.cos(c.ry||0))})`;o.num.textContent=f$(c.a);o.num.style.fontSize=Math.min(24,104/f$(c.a).length)+'px';near=Math.max(near,c.near||0)}
+ const fl=q<.9?1-out(q/.9):0
+ S(o.gl,{opacity:Math.max(near*.6,fl,.0),transform:`scale(${1+fl*.5})`})
+ o.sp.forEach((e,i)=>{const d=((i*53)%130)/1000,p=clamp((q-d)/1);if(!last||p<=0||p>=1)return show(e,0);show(e,1)
+  const an=(-168+156*i/25)*Math.PI/180,R=150*(.5+((i*37)%50)/100),z=6+(i*7)%9,m=out(p)
+  S(e,{width:z+'px',height:z+'px',margin:-z/2+'px',opacity:p<.6?1:(1-p)/.4,transform:`translate(${Math.cos(an)*R*m}px,${Math.sin(an)*R*m+p*p*40}px) scale(${1-.65*p})`})})
+ const pp=clamp((q-.05)/1.4);show(o.pl,last&&!last.mute&&pp>0&&pp<1);if(last){o.pl.textContent='+$ '+f$(last.a);S(o.pl,{opacity:Math.min(1,pp*7,(1-pp)*4),transform:`translate(-50%,${mix(24,-34,out(pp))}px)`})}
+}
+const A=stage(ui);S(A.s,{left:'45px',top:'154px'})
+const nm=el('a',ui),pl=el('a pills',ui),hi=el('a',ui,'Deslizá la moneda hasta la alcancía'),ch=el('a chips',ui),bt=el('a gold-btn',ui),mp=el('a',ui,'Pago seguro con <b>MercadoPago</b>')
+S(nm,{top:'22px',font:'800 30px/1.2 Bri'});S(pl,{top:'70px'});S(hi,{top:'119px',font:'600 17.5px Fig'});S(ch,{top:'530px'});S(bt,{top:'592px',left:0,right:0});S(mp,{top:'665px',font:'500 14px Fig',opacity:.9})
+ch.innerHTML=[1000,2500,5000,10000].map(a=>`<div class="chip">$ ${f$(a)}</div>`).join('')+'<div class="chip">Otro</div>'
+const finger=el('#finger',ui)
+const dash=el('#dash',ui);dash.innerHTML='<div class="abs" style="left:0;top:0"><img src="assets/dash.png"></div>'
+const roll=dash.firstChild,mon=[60,85,70,110,150,130,175,160,210,240,290,340]
+const cov=mon.map((v,i)=>{const h=v/340*130,c=el('abs',roll);S(c,{left:35.3+26.83*i+'px',width:25+'px',top:1006-h-1+'px',background:'#fff'});c.h=h+1;return c})
+const url=el('#bar');url.style.zIndex=6
+/* 0% */
+const Z=el('abs');Z.style.zIndex=5
+const zs=V?400:440
+Z.innerHTML=`<div style="display:flex;align-items:center;gap:${V?28:32}px"><div class="gold" style="--s:${zs}px"><div class="disc"><span style="font-size:${zs*.66}px;transform:translateY(-3%)">0</span></div></div><span style="font:800 ${zs*.92}px/1 Bri;color:#fbbf24;letter-spacing:-.04em">%</span></div>`
+const zc=Z.querySelector('.gold'),zp=Z.querySelector('.gold+span')
+const zx=V?{x:70,w:940,al:'center'}:{x:1080,w:780,al:'left'}
+const z1=text('de comisión de CharityBox.',14.75,18.95,{...zx,fs:V?98:86,c:'#fff'}),z2=text('Lo que donan va directo a tu cuenta de MercadoPago.',16.3,18.95,{...zx,cls:'sub',fs:V?50:44,c:'#fde68a'}),z3=text('Solo aplica la comisión de MercadoPago.',16.9,18.95,{...zx,cls:'sub',fs:V?34:28,c:'rgb(255 255 255/.8)'})
+/* pasos */
+const steps=['Creá tu cuenta','Conectá MercadoPago','Compartí tu link'].map((s,i)=>{const z=V?150:140,e=el('step',document.body,`<div class="gold" style="--s:${z}px"><div class="disc"><span style="font-size:${z*.5}px">${i+1}</span></div></div><span>${s}</span>`)
+ S(e,{left:(V?96:960)+'px',top:(V?800+i*260:215+i*245)+'px',gap:(V?40:38)+'px',fontSize:(V?68:66)+'px',zIndex:5});e.c=e.children[0];e.l=e.children[1];return e})
+/* cierre */
+const B=stage(document.body);B.s.style.zIndex=4
+const bs=V?2.15:2.1,bx=V?540:1390,by=V?1080:150
+S(B.s,{left:bx-150*bs+'px',top:by+'px',transform:`scale(${bs})`})
+const brand=el('#brand',document.body,`<img src="assets/icon.svg" style="width:1.5em;border-radius:.34em;box-shadow:0 0 0 .05em rgb(255 255 255/.25)"><span>CharityBox</span>`)
+const cta=el('#cta',document.body,'charitybox.app')
+const ce=text('Creá la alcancía de tu institución. Gratis.',29.1,99,{fs:V?96:98}),by2=text('Un producto de Malka Digital',30.6,99,{cls:'sub',fs:V?34:30,c:'rgb(255 255 255/.8)'})
+S(brand,{zIndex:5,gap:'.4em',fontSize:(V?58:50)+'px'});S(cta,{zIndex:5,width:(V?640:600)+'px',height:'140px'})
+function place(){ // posiciones que dependen de la altura del texto
+ grp.forEach(({m,s},i)=>{const h=m.offsetHeight,sh=s?s.offsetHeight+26:0;let top=V?Math.max(190,TX.b-h-sh):(H-h-sh)/2;if(i==0&&V)top=330;if(i==4&&V)top=470
+  m.style.top=top+'px';if(s)s.style.top=top+h+26+'px'})
+ S(Z,{left:(V?(W-Z.offsetWidth)/2:130)+'px',top:(V?390:(H-zs)/2-10)+'px'})
+ const a=V?890:330;z1.style.top=a+'px';z2.style.top=a+z1.offsetHeight+34+'px';z3.style.top=a+z1.offsetHeight+z2.offsetHeight+64+'px'
+ const c0=V?330:300
+ S(brand,{left:(V?(W-brand.offsetWidth)/2:130)+'px',top:(V?200:170)+'px'});ce.style.top=c0+'px'
+ S(cta,{left:(V?220:130)+'px',top:c0+ce.offsetHeight+44+'px'});by2.style.top=c0+ce.offsetHeight+230+'px'}
+const D1=[{t:1.2,a:1000,lead:1.6},{t:2.4,a:2500},{t:3.6,a:5000}],D2=[{t:8.4,a:5000}],D3=[{t:30,a:1000},{t:31.2,a:2500},{t:32.4,a:5000}]
+function seek(t){
+ BG.forEach((b,i)=>{const nx=BG[i+1],on=t>=b.t&&(!nx||t<nx.t+.9);show(b.e,on);if(!on)return
+  const p=i?P(t,b.t,.8,io):1,cx=b.o===1?W/2:PH.x,cy=b.o===1?(V?H*.45:H/2):PH.y;b.e.style.clipPath=p>=1?'none':`circle(${p*Math.hypot(W,H)*.8}px at ${cx}px ${cy}px)`})
+ texts.forEach(({e,a,z,w})=>{const on=t>=a&&t<z+.35;show(e,on);if(!on)return;const q=P(t,z,.3,inn);e.style.opacity=1-q;e.style.transform=`translateY(${-30*q}px)`
+  w.forEach((i,n)=>i.style.transform=`translateY(${(1-P(t,a+n*.06,.65))*125}%)`)})
+ /* pantalla: de fondo completo a celular */
+ const on=t<14.95||(t>19&&t<24.5);show(scr,on)
+ if(on){const m=P(t,4.5,1,io),w=mix(W,390*PH.s,m),h=mix(H,800*PH.s,m),cx=mix(W/2,PH.x,m),cy=mix(H/2,PH.y,m)
+  const D=t>16;let dy=0,rot=0
+  if(t>14.2&&t<16)dy=P(t,14.2,.7,inn)*H*1.1
+  if(D)dy=(1-P(t,19.15,.9))*H+P(t,23.85,.6,inn)*H*1.1
+  if(!D)OT.forEach((o,i)=>{if(i&&t>=o){const q=t-o;rot+=Math.exp(-q*7)*Math.sin(q*18)*(i%2?1:-1)*2.2}})
+  const bz=m*13*PH.s/1.2
+  S(scr,{left:cx-w/2+'px',top:cy-h/2+'px',width:w+'px',height:h+'px',borderRadius:m*44*PH.s+'px',transform:`translateY(${dy}px) rotate(${rot}deg)`,boxShadow:`0 0 0 ${bz}px #1c1917,0 0 0 ${bz+m*3}px #57534e,0 ${50*m}px ${90*m}px ${10*m}px rgb(28 25 23/.38)`})
+  const k0=V?2.75:2.35,k=mix(k0,PH.s,m),boxY=402 // centro de la alcancía en la ui
+  const sy=mix(V?1290:600,PH.y-400*PH.s+boxY*PH.s,m),sx=PH.x
+  S(ui,{transform:`translate(${sx-(cx-w/2)-195*k}px,${sy-(cy-h/2)-boxY*k}px) scale(${k})`})
+  let oi=0;OT.forEach((o,i)=>{if(t>=o)oi=i});const O=ORG[oi],pv=ORG[Math.max(0,oi-1)]
+  h0.style.background=hero(pv.f,pv.t);h1.style.background=hero(O.f,O.t);const cp=oi?P(t,OT[oi],.55,io):1;h1.style.clipPath=cp>=1?'none':`circle(${cp*h}px at 50% 50%)`
+  const u=i=>P(t,4.95+i*.09,.6);[nm,pl,hi,ch,bt,mp].forEach((e,i)=>{e.style.opacity=u(i);e.style.transform=`translateY(${(1-u(i))*26}px)`})
+  nm.textContent=O.n;pl.innerHTML=O.p.map((x,i)=>`<div class="pill ${i?'':'on'}">${x}</div>`).join('')
+  const amt=t<6.6?2500:5000;[...ch.children].forEach((e,i)=>{const s=[1000,2500,5000,10000][i]===amt;e.className='chip'+(s?' on':'');e.style.transform=i==2?`scale(${1-.1*Math.sin(clamp((t-6.5)/.25)*Math.PI)})`:''})
+  bt.textContent='Donar $ '+f$(amt)
+  let coin=null
+  if(t>5.1&&t<8.24){const pop=back(clamp((t-5.1)/.45)),g=P(t,7.35,.85,io);coin={x:Math.sin(g*Math.PI)*16,y:-(1-Math.min(1,pop))*50+g*72+(t>8.14?-(Math.sin((t-8.14)/.1*Math.PI/2))*0:0),s:pop,a:amt,ry:P(t,6.6,.5,io)*Math.PI*2,near:g}}
+  if(t>9.8){const p2=back(clamp((t-9.8)/.45));coin={x:0,y:Math.sin(t*3)*4,s:Math.max(0,p2),a:5000,ry:oi?P(t,OT[oi],.5,io)*Math.PI:0}}
+  draw(A,t,t<4.7?D1:D2,{color:O.f,coin});const hd=1-P(t,9.6,.25);bt.style.opacity*=hd;mp.style.opacity*=hd
+  // dedo
+  const fo=P(t,6.0,.3)*(1-P(t,8.3,.25)),a1=P(t,6.05,.45,io),a2=P(t,6.8,.5,io),g=P(t,7.35,.85,io)
+  const fx=mix(mix(300,197,a1),195+Math.sin(g*Math.PI)*16,a2),fy=mix(mix(640,551,a1),204+8+g*72,a2),pr=(t>6.5&&t<6.75)||(t>7.3&&t<8.25)
+  show(finger,fo>0);S(finger,{left:fx-23+'px',top:fy-10+'px',opacity:fo,transform:`scale(${pr?.8:1})`})
+  show(dash,D);if(D){const y=P(t,20.2,1.15,io)*560+P(t,22.2,1.0,io)*256;roll.style.transform=`translateY(${-y}px)`
+   cov.forEach((c,i)=>c.style.height=c.h*(1-P(t,20.75+i*.05,.7))+'px')}
+  // url
+  const ua=P(t,9.75,.5,back)*(1-P(t,14.05,.25,inn));show(url,ua>0.01&&t<14.5)
+  url.innerHTML=`<span><b style="color:${O.f};font-weight:800">${O.u}</b>.charitybox.app</span>`
+  const uw=V?860:660,uh=V?112:88,b=oi?Math.exp(-(t-OT[oi])*8)*.07:0
+  S(url,{width:uw+'px',height:uh+'px',fontSize:(V?54:42)+'px',left:PH.x-uw/2+'px',top:(V?1500:838)+'px',transform:`scale(${ua*(1+b)})`})
+ }else show(url,0)
+ /* 0% */
+ const zo=t>14.4&&t<19.4;show(Z,zo);if(zo){const p=clamp((t-14.45)/.75),q=P(t,18.95,.3,inn);Z.style.opacity=1-q
+  zc.style.transform=`translateY(${(1-out(p))*-700}px) scaleX(${Math.cos((1-out(p))*Math.PI*3)})`;zp.style.transform=`scale(${Math.max(0,back(clamp((t-14.85)/.45)))})`}
+ steps.forEach((e,i)=>{const a=25.2+i*1.2-.6+.25,o=t>a&&t<29;show(e,o);if(!o)return;const p=clamp((t-a)/.5),q=P(t,28.65,.3,inn);e.style.opacity=1-q
+  e.c.style.transform=`scale(${Math.max(0,back(p))}) scaleX(${Math.cos((1-out(p))*Math.PI*2)})`;const l=P(t,a+.12,.5);S(e.l,{opacity:l,transform:`translateX(${(1-l)*60}px)`})})
+ const fin=t>28.75;[B.s,brand,cta].forEach(e=>show(e,fin));if(fin){const r=P(t,28.85,.8);B.s.style.transform=`translateY(${(1-r)*500}px) scale(${bs})`;draw(B,t,D3,{coin:t>33.85?{x:0,y:14+Math.sin(t*2.6)*5-(1-P(t,33.85,.5))*20,s:Math.max(0,back(clamp((t-33.85)/.45))),a:18000}:null})
+  const b=P(t,28.95,.5);S(brand,{opacity:b,transform:`translateY(${(1-b)*24}px)`});const c=Math.max(0,back(clamp((t-29.95)/.5)));cta.style.transform=`scale(${c*(1+.025*Math.max(0,Math.sin((t-31)*Math.PI/1.2))*(t>31?1:0))})`}
+}
+window.ready=(async()=>{await document.fonts.load('800 40px Bri');await document.fonts.load('600 40px Fig');await Promise.all([...document.images].map(i=>i.decode()));texts.forEach(x=>show(x.e,1));place();seek(+(Q.get('t')||0))})()
+</script></body></html>
