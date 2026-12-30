@@ -15,7 +15,7 @@ const links = computed(() => [
   { to: '', label: 'Inicio', icon: '◎', perm: 'dashboard.ver' },
   { to: 'alcancias', label: 'Alcancías', icon: '◫', perm: 'alcancias.ver' },
   { to: 'donaciones', label: 'Donaciones', icon: '♡', perm: 'donaciones.ver' },
-  { to: 'mercadopago', label: 'MercadoPago', icon: '⇄', perm: 'mercadopago.gestionar' },
+  { to: 'cobros', label: 'Cobros', icon: '⇄', perm: 'mercadopago.gestionar' },
   { to: 'configuracion', label: 'Institución', icon: '✎', perm: 'institucion.editar' },
   { to: 'equipo', label: 'Equipo', icon: '☺', perm: 'equipo.gestionar' },
   { to: 'dominio', label: 'Dominio propio', icon: '◍', perm: 'dominio.gestionar' },

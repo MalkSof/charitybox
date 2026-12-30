@@ -1,10 +1,10 @@
 # CharityBox
 
 Alcancía digital **gratuita** para instituciones (shules, escuelas, comedores, fundaciones),
-conectada a **MercadoPago**. Es un SaaS multi-institución de Malka Digital:
+conectada a **MercadoPago** (Argentina) y **Stripe** (todo el mundo). Es un SaaS multi-institución de Malka Digital:
 
 - Cada institución se registra y queda publicada automáticamente en **`{institucion}.charitybox.com`**.
-- Las donaciones van **directo a la cuenta de MercadoPago de la institución** (sin comisión de la plataforma).
+- Las donaciones van **directo a la cuenta de MercadoPago o Stripe de la institución** (sin comisión de la plataforma).
 - La plataforma es gratis y se sostiene con **publicidad de Malka Digital** en cada alcancía.
 - Lo único pago es el **dominio personalizado** (`donar.tuinstitucion.org`), que la institución paga desde el panel con MercadoPago a la cuenta de la plataforma.
 
@@ -144,6 +144,19 @@ las rutas, y `VITE_BASE_DOMAIN` (frontend) por el dominio que compres.
    cuerpo de la notificación: consulta el pago a MercadoPago y verifica referencia y monto.
 3. **Dominios pagos**: `MP_PLATFORM_ACCESS_TOKEN` es la cuenta de Malka Digital que cobra
    `CUSTOM_DOMAIN_PRICE` cada `CUSTOM_DOMAIN_MONTHS` meses.
+
+## Stripe
+
+Cada institución usa **su propia cuenta de Stripe**: no hace falta una cuenta ni claves de la plataforma.
+
+- **Quién puede usar qué**: las de Argentina (`organizations.country = 'AR'`), MercadoPago, Stripe o los dos. Las de afuera, solo Stripe.
+- **Conexión**: el dueño crea en Stripe una clave restringida (`rk_live_…`) con *Checkout Sessions: Write* y *Webhook Endpoints: Write*, y la
+  pega en *Panel → Cobros*. Al guardarla se abre y se cierra un cobro mínimo para probarla, y se registra el webhook solo. Las claves `sk_` se rechazan.
+- **Países**: Stripe no abre cuentas en todos lados (por ejemplo, no en Argentina ni en Israel). La lista está en `worker/src/lib/money.ts`; revisala contra https://stripe.com/global.
+- **Webhooks**: llegan a `/api/webhooks/stripe/{uuid de la institución}` y se valida `Stripe-Signature` con el secreto de esa institución.
+  El cron diario concilia los que se pierdan.
+- **Monedas**: cada institución tiene una moneda principal (metas y montos sugeridos). Lo donado en otra moneda se muestra aparte, nunca sumado.
+- **Probar**: con una clave `rk_test_…` la alcancía avisa que está en modo de prueba. Esas donaciones se anulan al cargar la clave real o desconectar.
 
 ## App móvil
 

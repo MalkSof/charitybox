@@ -23,6 +23,7 @@ export const env: Env = {
   MP_PLATFORM_ACCESS_TOKEN: undefined,
   CF_API_TOKEN: undefined,
   CF_ZONE_ID: '',
+  STRIPE_API_URL: 'https://api.stripe.com',
   MP_CLIENT_SECRET: undefined,
 }
 

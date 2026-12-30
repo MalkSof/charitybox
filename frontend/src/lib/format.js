@@ -1,5 +1,16 @@
-const money = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 })
-export const fmtMoney = (n) => money.format(Number(n || 0))
+const formats = {}
+/** Pesos sin centavos; las demás monedas los muestran solo si hay. */
+export function fmtMoney(n, currency = 'ARS') {
+  formats[currency] ??= new Intl.NumberFormat('es-AR', {
+    style: 'currency', currency, ...(currency === 'ARS' ? { maximumFractionDigits: 0 } : { trailingZeroDisplay: 'stripIfInteger' }),
+  })
+  return formats[currency].format(Number(n || 0))
+}
+/** Símbolo corto: "$", "€", "₪". */
+export const currencySymbol = (currency) =>
+  new Intl.NumberFormat('es-AR', { style: 'currency', currency, currencyDisplay: 'narrowSymbol' }).formatToParts(0).find((p) => p.type === 'currency').value
+export const currencyName = (currency) => new Intl.DisplayNames(['es'], { type: 'currency' }).of(currency)
+export const PROVIDER_NAMES = { mercadopago: 'MercadoPago', stripe: 'Stripe' }
 export const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('es-AR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—')
 export const fmtDateTime = (d) => (d ? new Date(d).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : '—')
 const relative = new Intl.RelativeTimeFormat('es-AR', { numeric: 'auto' })

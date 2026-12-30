@@ -57,6 +57,8 @@
     "MP_API_URL": "https://api.mercadopago.com",
     "MP_AUTH_URL": "https://auth.mercadopago.com.ar/authorization",
     "MP_CLIENT_ID": "",
+    // Stripe no necesita secretos de la plataforma: cada institución carga su clave desde el panel.
+    "STRIPE_API_URL": "https://api.stripe.com",
     "CF_ZONE_ID": "",
     // Orígenes extra permitidos por CORS (app de Capacitor y desarrollo local)
     "CORS_ORIGINS": "capacitor://localhost,https://localhost,http://localhost:5173"

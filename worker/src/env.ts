@@ -26,6 +26,7 @@ export interface Env {
   MP_API_URL: string
   MP_AUTH_URL: string
   MP_CLIENT_ID: string
+  STRIPE_API_URL: string
   CF_ZONE_ID: string
   CORS_ORIGINS: string
   /** URL del panel/landing. Por defecto {SCHEME}://{BASE_DOMAIN} */
@@ -56,8 +57,6 @@ export const RESERVED_SLUGS = new Set([
   'help', 'ayuda', 'soporte', 'support', 'status', 'docs', 'malka', 'malkadigital', 'charitybox',
   'login', 'registro', 'dev', 'staging', 'domains',
 ])
-
-export const DEFAULT_SUGGESTED = [1000, 2500, 5000, 10000]
 
 /** Permisos por rol. El código consulta permisos, nunca roles. Ver docs/seguridad/matriz-permisos.md */
 export const ROLES: Record<string, string[]> = {

@@ -13,7 +13,14 @@ const errors = ref({})
 const error = ref('')
 const form = reactive({})
 
-async function load() { list.value = (await api(`/organizations/${slug}/campaigns`)).data }
+const currency = ref('ARS')
+let defaults = []
+async function load() {
+  const res = await api(`/organizations/${slug}/campaigns`)
+  list.value = res.data
+  currency.value = res.currency
+  defaults = res.default_suggested
+}
 onMounted(load)
 
 function open(c = null) {
@@ -21,7 +28,7 @@ function open(c = null) {
   error.value = ''
   Object.assign(form, {
     title: c?.title || '', description: c?.description || '', goal_amount: c?.goal_amount ?? '',
-    suggested: (c?.suggested_amounts || [1000, 2500, 5000, 10000]).join(', '),
+    suggested: (c?.suggested_amounts || defaults).join(', '),
     is_active: c?.is_active ?? true, ends_at: c?.ends_at ? c.ends_at.slice(0, 10) : '', sort_order: c?.sort_order ?? 0,
   })
   editing.value = c || 'new'
@@ -61,8 +68,8 @@ async function remove(c) {
       <div class="grid gap-4 sm:grid-cols-2">
         <div class="sm:col-span-2"><label class="label">Título</label><input v-model="form.title" class="input" required maxlength="120" /><p v-if="errors.title" class="error">{{ errors.title[0] }}</p></div>
         <div class="sm:col-span-2"><label class="label">Descripción</label><textarea v-model="form.description" rows="3" class="input" maxlength="5000" /></div>
-        <div><label class="label">Meta (opcional)</label><input v-model="form.goal_amount" type="number" min="0" class="input" placeholder="Sin meta" /><p v-if="errors.goal_amount" class="error">{{ errors.goal_amount[0] }}</p></div>
-        <div><label class="label">Montos sugeridos</label><input v-model="form.suggested" class="input" placeholder="1000, 2500, 5000" /><p v-if="errors.suggested_amounts || errors['suggested_amounts.0']" class="error">Revisá los montos sugeridos.</p></div>
+        <div><label class="label">Meta en {{ currency }} (opcional)</label><input v-model="form.goal_amount" type="number" min="0" class="input" placeholder="Sin meta" /><p v-if="errors.goal_amount" class="error">{{ errors.goal_amount[0] }}</p></div>
+        <div><label class="label">Montos sugeridos en {{ currency }}</label><input v-model="form.suggested" class="input" :placeholder="defaults.join(', ')" /><p v-if="errors.suggested_amounts || errors['suggested_amounts.0']" class="error">Revisá los montos sugeridos.</p></div>
         <div><label class="label">Cierra el (opcional)</label><input v-model="form.ends_at" type="date" class="input" /></div>
         <div><label class="label">Orden</label><input v-model="form.sort_order" type="number" min="0" class="input" /></div>
         <label class="flex items-center gap-2 text-sm"><input v-model="form.is_active" type="checkbox" class="h-4 w-4" /> Visible al público</label>
@@ -80,7 +87,7 @@ async function remove(c) {
           </div>
           <span class="rounded-full px-2 py-0.5 text-xs" :class="c.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-stone-100 text-stone-500'">{{ c.is_active ? 'Activa' : 'Oculta' }}</span>
         </div>
-        <div class="mt-4"><ProgressBar :raised="c.raised" :goal="c.goal_amount" :donors="c.donors_count" /></div>
+        <div class="mt-4"><ProgressBar :raised="c.raised" :goal="c.goal_amount" :donors="c.donors_count" :currency="currency" :other="c.raised_other" /></div>
         <div class="mt-4 flex gap-2">
           <button v-if="can(slug, 'alcancias.editar')" class="btn-ghost" @click="open(c)">Editar</button>
           <button v-if="can(slug, 'alcancias.eliminar')" class="btn-danger" @click="remove(c)">Eliminar</button>

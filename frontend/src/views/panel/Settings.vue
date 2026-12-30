@@ -3,11 +3,13 @@ import { onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, assetUrl } from '../../lib/api'
 import { loadMe } from '../../lib/auth'
+import { loadCountries } from '../../lib/countries'
 import { makeIcon, prepareLogo } from '../../lib/logo'
 
 const route = useRoute()
 const slug = route.params.slug
-const form = reactive({ name: '', description: '', primary_color: '#0f766e', contact_email: '', website: '', thank_you_message: '', payment_label: '' })
+const form = reactive({ name: '', description: '', primary_color: '#0f766e', contact_email: '', website: '', thank_you_message: '', payment_label: '', country: 'AR' })
+const countries = ref([])
 const logo = ref(null)
 const errors = ref({})
 const ok = ref(false)
@@ -16,6 +18,7 @@ onMounted(async () => {
   const { organization: o } = await api(`/organizations/${slug}/dashboard`)
   Object.keys(form).forEach((k) => (form[k] = o[k] ?? form[k]))
   logo.value = assetUrl(o.logo_url)
+  countries.value = (await loadCountries()).list
 })
 
 async function save() {
@@ -64,9 +67,15 @@ async function upload(ev) {
         <div><label class="label">Color principal</label><div class="flex gap-2"><input v-model="form.primary_color" type="color" class="h-11 w-14 rounded-lg border border-stone-300" /><input v-model="form.primary_color" class="input font-mono" maxlength="7" /></div><p v-if="errors.primary_color" class="error">Color inválido</p></div>
         <div><label class="label">Email de contacto</label><input v-model="form.contact_email" type="email" class="input" /></div>
         <div class="sm:col-span-2"><label class="label">Sitio web</label><input v-model="form.website" type="url" class="input" placeholder="https://" /><p v-if="errors.website" class="error">{{ errors.website[0] }}</p></div>
+        <div v-if="countries.length" class="sm:col-span-2">
+          <label class="label" for="country">País</label>
+          <select id="country" v-model="form.country" class="input"><option v-for="c in countries" :key="c.code" :value="c.code">{{ c.name }}</option></select>
+          <p class="mt-1 text-sm text-stone-500">Define cómo se cobra: MercadoPago es solo para Argentina. Se puede cambiar mientras no haya donaciones.</p>
+          <p v-if="errors.country" class="error">{{ errors.country[0] }}</p>
+        </div>
         <div class="sm:col-span-2"><label class="label">Mensaje de agradecimiento</label><input v-model="form.thank_you_message" class="input" maxlength="500" placeholder="¡Todá rabá por tu tzedaká!" /></div>
         <div class="sm:col-span-2">
-          <label class="label" for="payment-label">Nombre de las donaciones en MercadoPago</label>
+          <label class="label" for="payment-label">Nombre de las donaciones en MercadoPago o Stripe</label>
           <input id="payment-label" v-model="form.payment_label" class="input" maxlength="60" :placeholder="`Ej: Pushke ${form.name}`" />
           <p class="mt-1 text-sm text-stone-500">Con este nombre te llega cada donación, para distinguirla del resto de tus cobros. También lo ve el donante al pagar.</p>
           <p v-if="errors.payment_label" class="error">{{ errors.payment_label[0] }}</p>

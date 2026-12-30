@@ -9,6 +9,7 @@ import GoldCoin from './GoldCoin.vue'
 const props = defineProps({
   donations: { type: Array, default: () => [] },
   campaigns: { type: Array, default: () => [] },
+  currency: { type: String, default: 'ARS' },
   canDonate: Boolean,
 })
 defineEmits(['donate'])
@@ -28,6 +29,12 @@ const donors = computed(() =>
 const latest = computed(() => donors.value[0])
 const rest = computed(() => donors.value.slice(1))
 const raised = computed(() => props.campaigns.reduce((sum, c) => sum + Number(c.raised || 0), 0))
+const others = computed(() => {
+  const sums = {}
+  for (const c of props.campaigns) for (const o of c.raised_other || []) sums[o.currency] = (sums[o.currency] || 0) + o.amount
+  return Object.entries(sums).map(([currency, amount]) => ({ currency, amount }))
+})
+const money = (n) => fmtMoney(n, props.currency)
 const count = computed(() => props.campaigns.reduce((sum, c) => sum + Number(c.donors_count || 0), 0))
 </script>
 
@@ -36,9 +43,10 @@ const count = computed(() => props.campaigns.reduce((sum, c) => sum + Number(c.d
     <h2 id="donantes" v-reveal class="title">Últimos donantes</h2>
 
     <template v-if="latest">
-      <p v-if="raised > 0" v-reveal="80" class="mt-2 text-center text-lg text-stone-600">
+      <p v-if="raised > 0 || others.length" v-reveal="80" class="mt-2 text-center text-lg text-stone-600">
         <CountUp :value="count" class="font-bold text-stone-900" /> {{ count === 1 ? 'aporte' : 'aportes' }} ya sumaron
-        <CountUp :value="raised" :format="fmtMoney" class="font-bold text-stone-900" />
+        <CountUp v-if="raised > 0" :value="raised" :format="money" class="font-bold text-stone-900" />
+        <template v-for="(o, i) in others" :key="o.currency">{{ i || raised > 0 ? ' y ' : '' }}<strong class="text-stone-900">{{ fmtMoney(o.amount, o.currency) }}</strong></template>
       </p>
 
       <article v-reveal="140" class="latest">
@@ -46,7 +54,7 @@ const count = computed(() => props.campaigns.reduce((sum, c) => sum + Number(c.d
         <div class="min-w-0 flex-1">
           <p v-if="latest.message" class="quote">“{{ latest.message }}”</p>
           <p :class="latest.message ? 'mt-2 text-stone-700' : 'quote'">
-            <strong>{{ latest.name }}</strong> puso <strong>{{ fmtMoney(latest.amount) }}</strong><template v-if="latest.campaign"> para {{ latest.campaign }}</template>
+            <strong>{{ latest.name }}</strong> puso <strong>{{ fmtMoney(latest.amount, latest.currency) }}</strong><template v-if="latest.campaign"> para {{ latest.campaign }}</template>
           </p>
           <p class="mt-1 text-sm font-medium text-amber-800 first-letter:uppercase">{{ latest.ago }}</p>
         </div>
@@ -58,7 +66,7 @@ const count = computed(() => props.campaigns.reduce((sum, c) => sum + Number(c.d
           <div class="min-w-0 flex-1">
             <div class="flex items-baseline justify-between gap-2">
               <p class="min-w-0 truncate font-bold text-stone-900">{{ d.name }}</p>
-              <span class="shrink-0 font-display font-extrabold text-stone-900">{{ fmtMoney(d.amount) }}</span>
+              <span class="shrink-0 font-display font-extrabold text-stone-900">{{ fmtMoney(d.amount, d.currency) }}</span>
             </div>
             <p v-if="d.message" class="mt-1 line-clamp-3 text-stone-700 [overflow-wrap:anywhere]">“{{ d.message }}”</p>
             <p class="mt-0.5 text-sm text-stone-500 first-letter:uppercase">{{ d.ago }}<template v-if="d.campaign">, para {{ d.campaign }}</template></p>

@@ -1,14 +1,16 @@
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../lib/api'
 import { login } from '../lib/auth'
+import { loadCountries } from '../lib/countries'
 import { toSlug } from '../lib/slug'
 import { BASE_DOMAIN, SUBDOMAINS } from '../lib/tenant'
 import BrandMark from '../components/BrandMark.vue'
 
 const router = useRouter()
-const form = reactive({ organization_name: '', slug: '', name: '', email: '', password: '', password_confirmation: '' })
+const form = reactive({ organization_name: '', slug: '', name: '', email: '', password: '', password_confirmation: '', country: 'AR' })
+const countries = ref([{ code: 'AR', name: 'Argentina' }])
 const errors = ref({})
 const error = ref('')
 const sending = ref(false)
@@ -29,6 +31,14 @@ watch(() => form.slug, (v) => {
 const { nombre } = useRoute().query
 if (typeof nombre === 'string') form.organization_name = nombre.slice(0, 120)
 
+onMounted(async () => {
+  const res = await loadCountries().catch(() => null)
+  if (!res) return
+  countries.value = res.list
+  if (res.visitor) form.country = res.visitor
+})
+
+const selectedCountry = computed(() => countries.value.find((c) => c.code === form.country))
 const slugOk = computed(() => availability.value?.available)
 
 async function submit() {
@@ -38,7 +48,7 @@ async function submit() {
   try {
     const res = await api('/auth/register', { method: 'POST', body: { ...form, slug: form.slug || null } })
     await login(res.token)
-    router.push(`/panel/${res.organization.slug}/mercadopago?bienvenida=1`)
+    router.push(`/panel/${res.organization.slug}/cobros?bienvenida=1`)
   } catch (e) {
     errors.value = e.errors
     error.value = Object.keys(e.errors).length ? '' : e.message
@@ -73,6 +83,12 @@ async function submit() {
           <p v-else-if="availability" class="mt-1 text-xs" :class="slugOk ? 'text-emerald-600' : 'text-red-600'">
             {{ slugOk ? '✓ Disponible' : availability.valid ? 'Ya está en uso' : 'Solo minúsculas, números y guiones' }}
           </p>
+        </div>
+        <div>
+          <label class="label" for="country">País de la institución</label>
+          <select id="country" v-model="form.country" class="input" required><option v-for="c in countries" :key="c.code" :value="c.code">{{ c.name }}</option></select>
+          <p class="mt-1 text-xs text-stone-500">{{ form.country === 'AR' ? 'Vas a poder cobrar con MercadoPago, con Stripe o con los dos.' : 'Vas a cobrar con tu cuenta de Stripe.' }}<template v-if="form.country !== 'AR' && !selectedCountry?.stripe"> Hoy Stripe no abre cuentas en todos los países: vas a necesitar una a nombre de una entidad en un país habilitado.</template></p>
+          <p v-if="errors.country" class="error">{{ errors.country[0] }}</p>
         </div>
         <div class="grid gap-4 sm:grid-cols-2">
           <div>

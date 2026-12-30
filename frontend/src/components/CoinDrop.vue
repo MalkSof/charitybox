@@ -4,12 +4,13 @@
 // corresponde y llama a play() (cae adentro) o a reset() (vuelve a su lugar).
 // Va siempre sobre un fondo .hero: los rayos de luz se dibujan por detrás del resto del contenido.
 import { computed, onMounted, ref, watch } from 'vue'
-import { fmtMoney } from '../lib/format'
+import { currencySymbol, fmtMoney } from '../lib/format'
 import { reducedMotion } from '../lib/motion'
 import GoldCoin from './GoldCoin.vue'
 
 const props = defineProps({
   amount: { type: Number, default: 0 },
+  currency: { type: String, default: 'ARS' },
   disabled: Boolean,
   /** Logo de la institución: va impreso en el frente de la alcancía */
   logo: { type: String, default: null },
@@ -39,9 +40,10 @@ let last = null
 let speed = 0
 let moved = false
 
-const label = computed(() => (props.amount > 0 ? fmtMoney(props.amount) : '$'))
+const symbol = computed(() => currencySymbol(props.currency))
+const label = computed(() => (props.amount > 0 ? fmtMoney(props.amount, props.currency) : symbol.value))
 // En la moneda el signo va chico arriba y el número grande, como en una moneda de verdad.
-const engraved = computed(() => (props.amount > 0 ? props.amount.toLocaleString('es-AR', { maximumFractionDigits: 0 }) : ''))
+const engraved = computed(() => (props.amount > 0 ? props.amount.toLocaleString('es-AR', { maximumFractionDigits: props.currency === 'ARS' ? 0 : 2 }) : ''))
 const engravedSize = computed(() => Math.min(24, 104 / engraved.value.length))
 const locked = computed(() => props.disabled || props.celebrate || ['falling', 'inside'].includes(state.value))
 // 0 = moneda en su lugar, 1 = sobre la ranura. La luz de la alcancía crece a medida que se acerca.
@@ -223,8 +225,8 @@ defineExpose({ play, reset })
     >
       <span ref="pop" class="pop"><span class="nudge"><span ref="flip" class="flip">
         <GoldCoin :size="COIN" shine>
-          <span v-if="engraved" class="engraved"><small>$</small><span :style="{ fontSize: `${engravedSize}px` }">{{ engraved }}</span></span>
-          <template v-else>$</template>
+          <span v-if="engraved" class="engraved"><small>{{ symbol }}</small><span :style="{ fontSize: `${engravedSize}px` }">{{ engraved }}</span></span>
+          <template v-else>{{ symbol }}</template>
         </GoldCoin>
       </span></span></span>
     </button>

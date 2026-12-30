@@ -3,6 +3,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../../lib/api'
 import { fmtDate } from '../../lib/format'
+import StripeCard from '../../components/StripeCard.vue'
 
 const route = useRoute()
 const slug = route.params.slug
@@ -35,7 +36,7 @@ async function saveManual() {
   } catch (e) { error.value = e.errors?.access_token?.[0] || e.message } finally { busy.value = false }
 }
 async function disconnect() {
-  if (!confirm('¿Desconectar MercadoPago? La alcancía dejará de recibir donaciones.')) return
+  if (!confirm('¿Desconectar MercadoPago? La alcancía dejará de recibir donaciones en pesos.')) return
   await api(`/organizations/${slug}/mercadopago`, { method: 'DELETE' })
   load()
 }
@@ -45,19 +46,20 @@ async function disconnect() {
   <div class="max-w-2xl space-y-6">
     <div v-if="welcome" class="rounded-2xl bg-teal-50 p-4 text-teal-900 ring-1 ring-teal-200">
       <p class="font-bold">¡Tu alcancía ya está creada! 🎉</p>
-      <p class="text-sm">Último paso: conectá tu MercadoPago para recibir las donaciones directo en tu cuenta.</p>
+      <p class="text-sm">Último paso: {{ !st ? 'conectá tu cuenta' : st.allowed ? 'conectá tu MercadoPago' : 'conectá tu cuenta de Stripe' }} para recibir las donaciones directo ahí.</p>
     </div>
     <p v-if="result === 'ok'" class="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">MercadoPago quedó conectado.</p>
     <p v-else-if="result" class="rounded-xl bg-red-50 p-3 text-sm text-red-700">No se pudo conectar MercadoPago. Probá de nuevo.</p>
 
-    <div><h1 class="text-2xl font-extrabold">MercadoPago</h1><p class="text-stone-500">Las donaciones se acreditan directamente en la cuenta de la institución.</p></div>
+    <div><h1 class="text-2xl font-extrabold">Cobros</h1><p class="text-stone-500">Las donaciones se acreditan directamente en la cuenta de la institución.<template v-if="st?.allowed"> Podés usar MercadoPago, Stripe o los dos: el donante elige.</template></p></div>
 
-    <div v-if="st" class="card space-y-4">
+    <div v-if="st?.allowed" class="card space-y-4">
       <div class="flex items-center gap-3">
         <div class="grid h-12 w-12 place-items-center rounded-xl bg-sky-100 text-xl">💳</div>
         <div>
-          <p class="font-bold">{{ st.connected ? 'Cuenta conectada' : 'Sin conectar' }}</p>
-          <p v-if="st.connected" class="text-sm text-stone-500">Desde el {{ fmtDate(st.connected_at) }} · {{ st.method === 'oauth' ? 'Conexión automática' : 'Access Token' + (st.account_id ? ' · cuenta ' + st.account_id : '') }}</p>
+          <h2 class="font-bold">MercadoPago</h2>
+          <p v-if="!st.connected" class="text-sm text-stone-500">Para donantes de Argentina, en pesos.</p>
+          <p v-else class="text-sm text-stone-500">Conectado desde el {{ fmtDate(st.connected_at) }} · {{ st.method === 'oauth' ? 'Conexión automática' : 'Access Token' + (st.account_id ? ' · cuenta ' + st.account_id : '') }}</p>
         </div>
       </div>
 
@@ -79,5 +81,6 @@ async function disconnect() {
       <p v-if="error" class="rounded-xl bg-red-50 p-3 text-sm text-red-700">{{ error }}</p>
       <p class="text-xs text-stone-500">Las credenciales se guardan cifradas. CharityBox no cobra comisión: solo aplica la de MercadoPago.</p>
     </div>
+    <StripeCard v-if="st" :slug="slug" />
   </div>
 </template>

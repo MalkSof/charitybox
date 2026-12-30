@@ -3,7 +3,7 @@ import { onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, download } from '../../lib/api'
 import { can } from '../../lib/auth'
-import { fmtDateTime, fmtMoney, STATUS_LABELS } from '../../lib/format'
+import { fmtDateTime, fmtMoney, PROVIDER_NAMES, STATUS_LABELS } from '../../lib/format'
 
 const route = useRoute()
 const slug = route.params.slug
@@ -64,7 +64,7 @@ const exportCsv = () => download(`/organizations/${slug}/donations/export?${qs({
             <td class="px-4 py-3">{{ r.campaign || 'General' }}</td>
             <td class="max-w-[220px] truncate px-4 py-3 text-stone-500">{{ r.message }}</td>
             <td class="px-4 py-3"><span class="rounded-full px-2 py-0.5 text-xs" :class="STATUS_LABELS[r.status]?.[1]">{{ STATUS_LABELS[r.status]?.[0] }}</span></td>
-            <td class="px-4 py-3 text-right font-semibold">{{ fmtMoney(r.amount) }}</td>
+            <td class="px-4 py-3 text-right font-semibold">{{ fmtMoney(r.amount, r.currency) }}<p class="text-xs font-normal text-stone-500">{{ PROVIDER_NAMES[r.provider] }}</p></td>
           </tr>
           <tr v-if="!rows.length"><td colspan="6" class="px-4 py-8 text-center text-stone-500">No hay donaciones con esos filtros.</td></tr>
         </tbody>
