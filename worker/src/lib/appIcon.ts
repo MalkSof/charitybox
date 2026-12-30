@@ -24,8 +24,8 @@ export async function appIconResponse(req: Request, env: Env): Promise<Response>
   const manifest = {
     name: org.name,
     short_name: org.name.length > 14 ? org.name.slice(0, 14) : org.name,
-    description: `Alcancía digital de ${org.name}`,
-    lang: 'es-AR',
+    description: org.locale === 'en' ? `Donation box for ${org.name}` : `Alcancía digital de ${org.name}`,
+    lang: org.locale === 'en' ? 'en-US' : 'es-AR',
     start_url: '/',
     scope: '/',
     display: 'standalone',

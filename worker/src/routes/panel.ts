@@ -6,6 +6,7 @@ import { orgFor, requireAuth } from '../lib/auth'
 import { all, one, run, updateSet, type Row } from '../lib/db'
 import { createCustomHostname, deleteCustomHostname, isDomainReady } from '../lib/domains'
 import { fail, invalid } from '../lib/errors'
+import { apiLang } from '../lib/i18n'
 import { deleteLogo, putLogo } from '../lib/logos'
 import { authorizationUrl, createPreference, platformToken, storeCredentials, verifyToken } from '../lib/mercadopago'
 import { canUseMercadoPago, COUNTRIES, currencyLimits, moneyText, paymentMethods, STRIPE_CURRENCIES } from '../lib/money'
@@ -106,6 +107,7 @@ panelRoutes.get('/organizations/:slug/dashboard', async (c) => {
       website: org.website,
       thank_you_message: org.thank_you_message,
       payment_label: org.payment_label,
+      locale: org.locale,
       logo_url: logoUrl(org.logo_key),
       public_url: publicUrl(env, org),
       subdomain_url: publicUrl(env, { ...org, custom_domain: null }),
@@ -142,12 +144,13 @@ panelRoutes.put('/organizations/:slug', async (c) => {
       website: optionalUrl(),
       thank_you_message: optionalText(500),
       payment_label: optionalText(60),
+      locale: z.enum(['es', 'en']).optional(),
       country: z.string().refine((v) => Object.hasOwn(COUNTRIES, v), 'Elegí un país de la lista.').optional(),
     }),
     await body(c.req),
   )
   if (data.country && data.country !== org.country) await changeCountry(c.env, org, data.country)
-  const fields = ['name', 'description', 'primary_color', 'contact_email', 'website', 'thank_you_message', 'payment_label']
+  const fields = ['name', 'description', 'primary_color', 'contact_email', 'website', 'thank_you_message', 'payment_label', 'locale']
   const { sql, params } = updateSet(data, fields)
   if (sql) await run(c.env, `UPDATE organizations SET ${sql}, updated_at = ? WHERE id = ?`, ...params, now(), org.id)
   const changed = Object.keys(data).filter((k) => fields.includes(k) || k === 'country')
@@ -377,14 +380,17 @@ panelRoutes.get('/organizations/:slug/donations/export', async (c) => {
   await audit(c, { action: 'donations.exported', organizationId: org.id, subjectType: 'organization', subjectId: org.id, after: { ...f, rows: rows.length } })
 
   const user = c.get('user')
+  const en = apiLang(c.req.raw) === 'en'
   const lines = [
-    csvCell(`# Exportado por ${user.email} el ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`),
-    ['Fecha', 'Alcancía', 'Donante', 'Email', 'Monto', 'Moneda', 'Estado', 'Mensaje', 'Medio', 'ID de pago'].join(','),
+    csvCell(`# ${en ? 'Exported by' : 'Exportado por'} ${user.email} ${en ? 'on' : 'el'} ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`),
+    (en
+      ? ['Date', 'Box', 'Donor', 'Email', 'Amount', 'Currency', 'Status', 'Message', 'Provider', 'Payment ID']
+      : ['Fecha', 'Alcancía', 'Donante', 'Email', 'Monto', 'Moneda', 'Estado', 'Mensaje', 'Medio', 'ID de pago']).join(','),
     ...rows.map((d) =>
       [
         (d.paid_at ?? d.created_at).slice(0, 16).replace('T', ' '),
         d.campaign_title,
-        d.is_anonymous ? `Anónimo (${d.donor_name ?? ''})` : d.donor_name,
+        d.is_anonymous ? `${en ? 'Anonymous' : 'Anónimo'} (${d.donor_name ?? ''})` : d.donor_name,
         d.donor_email,
         fromCents(d.amount_cents),
         d.currency,

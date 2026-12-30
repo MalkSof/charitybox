@@ -7,6 +7,7 @@ import { hashPassword, verifyPassword } from '../lib/crypto'
 import { all, one, run, stmt } from '../lib/db'
 import { invalid } from '../lib/errors'
 import { http } from '../lib/http'
+import { apiLang } from '../lib/i18n'
 import { clientIp, limit } from '../lib/ratelimit'
 import { COUNTRIES } from '../lib/money'
 import { isValidSlug, publicUrl, uniqueSlugFrom } from '../lib/tenant'
@@ -42,6 +43,7 @@ authRoutes.post('/auth/register', async (c) => {
       password_confirmation: z.string(),
       organization_name: requiredText(3, 120, 'El nombre de la institución'),
       slug: z.preprocess((v) => (v === '' ? null : v), z.string().trim().toLowerCase().max(63).nullable().optional()),
+      locale: z.enum(['es', 'en']).optional(),
       country: z.string().refine((v) => Object.hasOwn(COUNTRIES, v), 'Elegí un país de la lista.').optional().default('AR'),
     }).refine((d) => d.password === d.password_confirmation, { message: 'Las contraseñas no coinciden.', path: ['password'] }),
     await body(c.req),
@@ -54,6 +56,10 @@ authRoutes.post('/auth/register', async (c) => {
   if (await one(env, 'SELECT 1 FROM users WHERE email = ?', data.email)) invalid('email', 'Ya existe una cuenta con ese email.')
   if (!isLocal(env) && (await isPwned(data.password))) invalid('password', 'Esa contraseña apareció en filtraciones de datos. Elegí otra.')
 
+  const locale = data.locale ?? apiLang(c.req.raw)
+  const general = locale === 'en'
+    ? { title: 'General fund', description: 'Your gift helps sustain everything we do.' }
+    : { title: 'Alcancía general', description: 'Tu aporte ayuda a sostener todas nuestras actividades.' }
   const slug = data.slug ?? (await uniqueSlugFrom(env, slugify(data.organization_name)))
   const ts = now()
   const orgUuid = uuid()
@@ -62,13 +68,13 @@ authRoutes.post('/auth/register', async (c) => {
   // Todo en un batch: D1 lo ejecuta como una transacción.
   await env.DB.batch([
     stmt(env, 'INSERT INTO users (name, email, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?)', data.name, data.email, passwordHash, ts, ts),
-    stmt(env, 'INSERT INTO organizations (uuid, name, slug, contact_email, country, currency, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      orgUuid, data.organization_name, slug, data.email, data.country, COUNTRIES[data.country].currency, ts, ts),
+    stmt(env, 'INSERT INTO organizations (uuid, name, slug, contact_email, locale, country, currency, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      orgUuid, data.organization_name, slug, data.email, locale, data.country, COUNTRIES[data.country].currency, ts, ts),
     stmt(env, `INSERT INTO organization_user (organization_id, user_id, role, created_at)
                VALUES ((SELECT id FROM organizations WHERE uuid = ?), (SELECT id FROM users WHERE email = ?), 'owner', ?)`, orgUuid, data.email, ts),
     stmt(env, `INSERT INTO campaigns (organization_id, title, slug, description, created_at, updated_at)
-               VALUES ((SELECT id FROM organizations WHERE uuid = ?), 'Alcancía general', 'general', ?, ?, ?)`,
-      orgUuid, 'Tu aporte ayuda a sostener todas nuestras actividades.', ts, ts),
+               VALUES ((SELECT id FROM organizations WHERE uuid = ?), ?, 'general', ?, ?, ?)`,
+      orgUuid, general.title, general.description, ts, ts),
   ])
 
   const user = (await one<{ id: number }>(env, 'SELECT id FROM users WHERE email = ?', data.email))!

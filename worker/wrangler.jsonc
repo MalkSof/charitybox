@@ -9,8 +9,13 @@
   "assets": {
     "directory": "../frontend/dist",
     "binding": "ASSETS",
-    "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/manifest.webmanifest", "/apple-touch-icon.png"]
+    // El HTML de cada página lo arma el Worker (src/pages.ts): idioma, título, vista previa y contenido para los
+    // buscadores. Lo que está con "!" son archivos fijos y se sirve sin pasar por el Worker.
+    "not_found_handling": "none",
+    "run_worker_first": [
+      "/*", "!/assets/*", "!/icon.svg", "!/icon-192.png", "!/icon-512.png", "!/og-es.jpg", "!/og-en.jpg",
+      "!/sw.js", "!/registerSW.js", "!/workbox-*"
+    ]
   },
   // charitybox.app (plataforma) y {institucion}.charitybox.app (alcancías).
   // Al activar dominios propios (Cloudflare for SaaS) agregar:

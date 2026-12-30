@@ -145,6 +145,17 @@ las rutas, y `VITE_BASE_DOMAIN` (frontend) por el dominio que compres.
 3. **Dominios pagos**: `MP_PLATFORM_ACCESS_TOKEN` es la cuenta de Malka Digital que cobra
    `CUSTOM_DOMAIN_PRICE` cada `CUSTOM_DOMAIN_MONTHS` meses.
 
+## Idiomas y buscadores
+
+- **Español o inglés**: desde América Latina y España se abre en español; desde el resto, en inglés (`worker/src/lib/i18n.ts`). Cada persona lo puede cambiar y se recuerda.
+- **Textos**: van juntos en el código, `t('Donar', 'Donate')` (`frontend/src/lib/i18n.js`). Los errores de la API se escriben en español y se traducen en
+  `worker/src/lib/i18n.ts`; un test avisa si falta alguno. El panel de la plataforma (`/admin`) está solo en español.
+- **HTML**: lo arma el Worker (`worker/src/pages.ts`) con título, descripción, vista previa, datos estructurados y contenido. La portada y las guías se
+  dibujan en el build (`frontend/scripts/prerender.mjs`).
+- **Direcciones**: `/es` y `/en` son las que se indexan, en la plataforma y en cada alcancía. `/` muestra el idioma del visitante.
+- **Sumar una página pública**: agregala en `frontend/src/content/pages.js` y su texto en `guides.js`. Entra sola en las rutas y en `/sitemap.xml`.
+- **Alcancías en buscadores**: se indexan las que ya pueden cobrar. Las que no conectaron su cuenta, la de muestra y el panel, no.
+
 ## Stripe
 
 Cada institución usa **su propia cuenta de Stripe**: no hace falta una cuenta ni claves de la plataforma.

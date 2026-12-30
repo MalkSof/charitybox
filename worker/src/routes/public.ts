@@ -61,10 +61,10 @@ async function activeOrg(env: Env, slug: string): Promise<Row> {
   return org!
 }
 
-pub.get('/organizations/:slug', async (c) => {
-  const org = await activeOrg(c.env, c.req.param('slug'))
+/** Todo lo que muestra la alcancía. Lo usan la API y el HTML de la página (pages.ts). */
+export async function publicOrganization(env: Env, org: Row) {
   const campaigns = await all(
-    c.env,
+    env,
     `SELECT c.*, COALESCE(SUM(CASE WHEN d.currency = ? THEN d.amount_cents END), 0) AS raised_cents, COUNT(d.id) AS donors_count
        FROM campaigns c LEFT JOIN donations d ON d.campaign_id = c.id AND d.status = 'approved'
       WHERE c.organization_id = ? AND c.deleted_at IS NULL AND c.is_active = 1 AND (c.ends_at IS NULL OR c.ends_at > ?)
@@ -72,20 +72,20 @@ pub.get('/organizations/:slug', async (c) => {
     org.currency, org.id, now(),
   )
   const others = await all(
-    c.env,
+    env,
     `SELECT campaign_id, currency, SUM(amount_cents) AS total FROM donations
       WHERE organization_id = ? AND status = 'approved' AND currency != ? GROUP BY campaign_id, currency`,
     org.id, org.currency,
   )
-  const methods = paymentMethods(c.env, org)
+  const methods = paymentMethods(env, org)
   const recent = await all(
-    c.env,
+    env,
     `SELECT donor_name, is_anonymous, amount_cents, currency, message, paid_at, campaign_id FROM donations
       WHERE organization_id = ? AND status = 'approved' ORDER BY paid_at DESC LIMIT 10`,
     org.id,
   )
 
-  return c.json({
+  return {
     organization: {
       name: org.name,
       slug: org.slug,
@@ -97,10 +97,10 @@ pub.get('/organizations/:slug', async (c) => {
       currency: org.currency,
       accepts_payments: methods.length > 0,
       payment_methods: methods.map((m) => {
-        const { min, suggested } = currencyLimits(c.env, m.currency)
+        const { min, suggested } = currencyLimits(env, m.currency)
         return { ...m, min_amount: min, suggested_amounts: suggested, test: m.provider === 'stripe' && !org.stripe_livemode }
       }),
-      public_url: publicUrl(c.env, org),
+      public_url: publicUrl(env, org),
     },
     campaigns: campaigns.map((x) => ({
       id: x.id,
@@ -112,7 +112,7 @@ pub.get('/organizations/:slug', async (c) => {
       // Lo donado en otra moneda va aparte: pesos y dólares nunca se suman.
       raised_other: others.filter((o) => o.campaign_id === x.id).map((o) => ({ currency: o.currency, amount: fromCents(o.total) })),
       donors_count: x.donors_count,
-      suggested_amounts: x.suggested_amounts ? JSON.parse(x.suggested_amounts) : currencyLimits(c.env, org.currency).suggested,
+      suggested_amounts: x.suggested_amounts ? JSON.parse(x.suggested_amounts) : currencyLimits(env, org.currency).suggested,
       ends_at: x.ends_at,
     })),
     recent_donations: recent.map((d) => ({
@@ -123,9 +123,11 @@ pub.get('/organizations/:slug', async (c) => {
       paid_at: d.paid_at,
       campaign_id: d.campaign_id,
     })),
-    ads: adsConfig(c.env),
-  })
-})
+    ads: adsConfig(env),
+  }
+}
+
+pub.get('/organizations/:slug', async (c) => c.json(await publicOrganization(c.env, await activeOrg(c.env, c.req.param('slug')))))
 
 /**
  * Título del pago: es lo que la institución ve en la actividad y los mails de MercadoPago o Stripe. Si eligió un
@@ -133,7 +135,7 @@ pub.get('/organizations/:slug', async (c) => {
  */
 function paymentTitle(org: Row, campaign: Row | null): string {
   if (org.payment_label) return [org.payment_label, campaign?.title].filter(Boolean).join(' - ')
-  return `${campaign?.title ?? 'Donación'} - ${org.name}`
+  return `${campaign?.title ?? (org.locale === 'en' ? 'Donation' : 'Donación')} - ${org.name}`
 }
 
 pub.post('/organizations/:slug/donations', async (c) => {

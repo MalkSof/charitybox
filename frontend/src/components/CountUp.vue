@@ -1,9 +1,10 @@
 <script setup>
 // Número que sube desde cero la primera vez que se ve.
 import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { fmtNumber } from '../lib/format'
 import { onVisible, reducedMotion } from '../lib/motion'
 
-const props = defineProps({ value: { type: Number, default: 0 }, format: { type: Function, default: (n) => n.toLocaleString('es-AR') } })
+const props = defineProps({ value: { type: Number, default: 0 }, format: { type: Function, default: fmtNumber } })
 const el = ref(null)
 const shown = ref(0)
 let stop = null

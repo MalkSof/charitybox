@@ -2,6 +2,7 @@
 // Últimos donantes: cada persona es una moneda. La más reciente va destacada, con su dedicatoria en grande.
 import { computed } from 'vue'
 import { fmtAgo, fmtMoney } from '../lib/format'
+import { t } from '../lib/i18n'
 import { vReveal } from '../lib/motion'
 import CountUp from './CountUp.vue'
 import GoldCoin from './GoldCoin.vue'
@@ -19,7 +20,7 @@ const donors = computed(() =>
     const anonymous = d.name === 'Anónimo'
     return {
       ...d,
-      name: anonymous ? 'Alguien en silencio' : d.name,
+      name: anonymous ? t('Alguien en silencio', 'Someone, quietly') : d.name,
       initials: anonymous ? '♥' : d.name.trim().split(/\s+/).slice(0, 2).map((w) => [...w][0]).join('').toUpperCase(),
       ago: fmtAgo(d.paid_at),
       campaign: props.campaigns.length > 1 ? props.campaigns.find((c) => c.id === d.campaign_id)?.title : null,
@@ -40,13 +41,13 @@ const count = computed(() => props.campaigns.reduce((sum, c) => sum + Number(c.d
 
 <template>
   <section aria-labelledby="donantes">
-    <h2 id="donantes" v-reveal class="title">Últimos donantes</h2>
+    <h2 id="donantes" v-reveal class="title">{{ t('Últimos donantes', 'Latest donors') }}</h2>
 
     <template v-if="latest">
       <p v-if="raised > 0 || others.length" v-reveal="80" class="mt-2 text-center text-lg text-stone-600">
-        <CountUp :value="count" class="font-bold text-stone-900" /> {{ count === 1 ? 'aporte' : 'aportes' }} ya sumaron
+        <CountUp :value="count" class="font-bold text-stone-900" /> {{ count === 1 ? t('aporte ya sumó', 'gift has raised') : t('aportes ya sumaron', 'gifts have raised') }}
         <CountUp v-if="raised > 0" :value="raised" :format="money" class="font-bold text-stone-900" />
-        <template v-for="(o, i) in others" :key="o.currency">{{ i || raised > 0 ? ' y ' : '' }}<strong class="text-stone-900">{{ fmtMoney(o.amount, o.currency) }}</strong></template>
+        <template v-for="(o, i) in others" :key="o.currency">{{ i || raised > 0 ? t(' y ', ' and ') : '' }}<strong class="text-stone-900">{{ fmtMoney(o.amount, o.currency) }}</strong></template>
       </p>
 
       <article v-reveal="140" class="latest">
@@ -54,7 +55,7 @@ const count = computed(() => props.campaigns.reduce((sum, c) => sum + Number(c.d
         <div class="min-w-0 flex-1">
           <p v-if="latest.message" class="quote">“{{ latest.message }}”</p>
           <p :class="latest.message ? 'mt-2 text-stone-700' : 'quote'">
-            <strong>{{ latest.name }}</strong> puso <strong>{{ fmtMoney(latest.amount, latest.currency) }}</strong><template v-if="latest.campaign"> para {{ latest.campaign }}</template>
+            <strong>{{ latest.name }}</strong> {{ t('puso', 'gave') }} <strong>{{ fmtMoney(latest.amount, latest.currency) }}</strong><template v-if="latest.campaign"> {{ t('para', 'for') }} {{ latest.campaign }}</template>
           </p>
           <p class="mt-1 text-sm font-medium text-amber-800 first-letter:uppercase">{{ latest.ago }}</p>
         </div>
@@ -69,7 +70,7 @@ const count = computed(() => props.campaigns.reduce((sum, c) => sum + Number(c.d
               <span class="shrink-0 font-display font-extrabold text-stone-900">{{ fmtMoney(d.amount, d.currency) }}</span>
             </div>
             <p v-if="d.message" class="mt-1 line-clamp-3 text-stone-700 [overflow-wrap:anywhere]">“{{ d.message }}”</p>
-            <p class="mt-0.5 text-sm text-stone-500 first-letter:uppercase">{{ d.ago }}<template v-if="d.campaign">, para {{ d.campaign }}</template></p>
+            <p class="mt-0.5 text-sm text-stone-500 first-letter:uppercase">{{ d.ago }}<template v-if="d.campaign">{{ t(', para', ', for') }} {{ d.campaign }}</template></p>
           </div>
         </li>
       </ul>
@@ -79,8 +80,8 @@ const count = computed(() => props.campaigns.reduce((sum, c) => sum + Number(c.d
       <div class="flex justify-center gap-3" aria-hidden="true">
         <span v-for="i in 5" :key="i" class="ghost" :class="{ first: i === 3 }" />
       </div>
-      <p class="mx-auto mt-5 max-w-md text-lg text-stone-600">Todavía no hay monedas en esta alcancía. La primera puede ser la tuya.</p>
-      <button v-if="canDonate" type="button" class="btn-gold mt-5" @click="$emit('donate')">Poner la primera moneda</button>
+      <p class="mx-auto mt-5 max-w-md text-lg text-stone-600">{{ t('Todavía no hay monedas en esta alcancía. La primera puede ser la tuya.', 'There are no coins in this box yet. The first could be yours.') }}</p>
+      <button v-if="canDonate" type="button" class="btn-gold mt-5" @click="$emit('donate')">{{ t('Poner la primera moneda', 'Put in the first coin') }}</button>
     </div>
   </section>
 </template>
