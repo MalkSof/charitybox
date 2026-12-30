@@ -1,10 +1,10 @@
 # CharityBox
 
 Alcancía digital **gratuita** para instituciones (shules, escuelas, comedores, fundaciones),
-conectada a **MercadoPago**. Es un SaaS multi-institución de Malka Digital:
+conectada a **MercadoPago** (Argentina) y **Stripe** (todo el mundo). Es un SaaS multi-institución de Malka Digital:
 
 - Cada institución se registra y queda publicada automáticamente en **`{institucion}.charitybox.com`**.
-- Las donaciones van **directo a la cuenta de MercadoPago de la institución** (sin comisión de la plataforma).
+- Las donaciones van **directo a la cuenta de MercadoPago o Stripe de la institución** (sin comisión de la plataforma).
 - La plataforma es gratis y se sostiene con **publicidad de Malka Digital** en cada alcancía.
 - Lo único pago es el **dominio personalizado** (`donar.tuinstitucion.org`), que la institución paga desde el panel con MercadoPago a la cuenta de la plataforma.
 
@@ -144,6 +144,30 @@ las rutas, y `VITE_BASE_DOMAIN` (frontend) por el dominio que compres.
    cuerpo de la notificación: consulta el pago a MercadoPago y verifica referencia y monto.
 3. **Dominios pagos**: `MP_PLATFORM_ACCESS_TOKEN` es la cuenta de Malka Digital que cobra
    `CUSTOM_DOMAIN_PRICE` cada `CUSTOM_DOMAIN_MONTHS` meses.
+
+## Idiomas y buscadores
+
+- **Español o inglés**: desde América Latina y España se abre en español; desde el resto, en inglés (`worker/src/lib/i18n.ts`). Cada persona lo puede cambiar y se recuerda.
+- **Textos**: van juntos en el código, `t('Donar', 'Donate')` (`frontend/src/lib/i18n.js`). Los errores de la API se escriben en español y se traducen en
+  `worker/src/lib/i18n.ts`; un test avisa si falta alguno. El panel de la plataforma (`/admin`) está solo en español.
+- **HTML**: lo arma el Worker (`worker/src/pages.ts`) con título, descripción, vista previa, datos estructurados y contenido. La portada y las guías se
+  dibujan en el build (`frontend/scripts/prerender.mjs`).
+- **Direcciones**: `/es` y `/en` son las que se indexan, en la plataforma y en cada alcancía. `/` muestra el idioma del visitante.
+- **Sumar una página pública**: agregala en `frontend/src/content/pages.js` y su texto en `guides.js`. Entra sola en las rutas y en `/sitemap.xml`.
+- **Alcancías en buscadores**: se indexan las que ya pueden cobrar. Las que no conectaron su cuenta, la de muestra y el panel, no.
+
+## Stripe
+
+Cada institución usa **su propia cuenta de Stripe**: no hace falta una cuenta ni claves de la plataforma.
+
+- **Quién puede usar qué**: las de Argentina (`organizations.country = 'AR'`), MercadoPago, Stripe o los dos. Las de afuera, solo Stripe.
+- **Conexión**: el dueño crea en Stripe una clave restringida (`rk_live_…`) con *Checkout Sessions: Write* y *Webhook Endpoints: Write*, y la
+  pega en *Panel → Cobros*. Al guardarla se abre y se cierra un cobro mínimo para probarla, y se registra el webhook solo. Las claves `sk_` se rechazan.
+- **Países**: Stripe no abre cuentas en todos lados (por ejemplo, no en Argentina ni en Israel). La lista está en `worker/src/lib/money.ts`; revisala contra https://stripe.com/global.
+- **Webhooks**: llegan a `/api/webhooks/stripe/{uuid de la institución}` y se valida `Stripe-Signature` con el secreto de esa institución.
+  El cron diario concilia los que se pierdan.
+- **Monedas**: cada institución tiene una moneda principal (metas y montos sugeridos). Lo donado en otra moneda se muestra aparte, nunca sumado.
+- **Probar**: con una clave `rk_test_…` la alcancía avisa que está en modo de prueba. Esas donaciones se anulan al cargar la clave real o desconectar.
 
 ## App móvil
 

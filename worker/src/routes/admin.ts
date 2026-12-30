@@ -23,13 +23,13 @@ adminRoutes.get('/admin/organizations', async (c) => {
   const total = (await one<{ n: number }>(c.env, `SELECT COUNT(*) AS n FROM organizations o WHERE ${where}`, q, like, like))!.n
   const rows = await all(
     c.env,
-    `SELECT o.*, (SELECT COALESCE(SUM(amount_cents), 0) FROM donations d WHERE d.organization_id = o.id AND d.status = 'approved') AS raised_cents
+    `SELECT o.*, (SELECT COALESCE(SUM(amount_cents), 0) FROM donations d WHERE d.organization_id = o.id AND d.status = 'approved' AND d.currency = o.currency) AS raised_cents
        FROM organizations o WHERE ${where} ORDER BY o.created_at DESC LIMIT 30 OFFSET ?`,
     q, like, like, (page - 1) * 30,
   )
   const stats = await one(
     c.env,
-    `SELECT COUNT(*) AS organizations, COUNT(mp_access_token_enc) AS with_mercadopago,
+    `SELECT COUNT(*) AS organizations, COUNT(mp_access_token_enc) AS with_mercadopago, COUNT(stripe_key_enc) AS with_stripe,
             COUNT(CASE WHEN custom_domain_status = 'active' THEN 1 END) AS custom_domains
        FROM organizations WHERE deleted_at IS NULL`,
   )
@@ -39,6 +39,9 @@ adminRoutes.get('/admin/organizations', async (c) => {
       name: o.name,
       is_active: !!o.is_active,
       mercadopago: !!o.mp_access_token_enc,
+      stripe: !!o.stripe_key_enc,
+      country: o.country,
+      currency: o.currency,
       custom_domain: o.custom_domain,
       custom_domain_status: o.custom_domain_status,
       custom_domain_paid_until: o.custom_domain_paid_until?.slice(0, 10) ?? null,

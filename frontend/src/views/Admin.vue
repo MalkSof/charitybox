@@ -29,7 +29,7 @@ async function toggle(o) {
       <h1 class="text-2xl font-extrabold">Plataforma</h1>
       <div class="grid gap-4 sm:grid-cols-3">
         <div class="card"><p class="text-sm text-stone-500">Instituciones</p><p class="text-2xl font-extrabold">{{ res.stats.organizations }}</p></div>
-        <div class="card"><p class="text-sm text-stone-500">Con MercadoPago</p><p class="text-2xl font-extrabold">{{ res.stats.with_mercadopago }}</p></div>
+        <div class="card"><p class="text-sm text-stone-500">Con MercadoPago / Stripe</p><p class="text-2xl font-extrabold">{{ res.stats.with_mercadopago }} / {{ res.stats.with_stripe }}</p></div>
         <div class="card"><p class="text-sm text-stone-500">Dominios pagos activos</p><p class="text-2xl font-extrabold">{{ res.stats.custom_domains }}</p></div>
       </div>
       <input v-model="q" class="input max-w-sm" placeholder="Buscar institución" />
@@ -39,9 +39,9 @@ async function toggle(o) {
           <tbody class="divide-y divide-stone-100">
             <tr v-for="o in res.data" :key="o.slug" :class="o.is_active ? '' : 'opacity-50'">
               <td class="px-4 py-3"><p class="font-medium">{{ o.name }}</p><a :href="o.public_url" target="_blank" rel="noopener" class="text-xs text-teal-700">{{ o.public_url }}</a></td>
-              <td class="px-4 py-3">{{ o.mercadopago ? '✓' : '—' }}</td>
+              <td class="px-4 py-3">{{ [o.mercadopago && 'MercadoPago', o.stripe && 'Stripe'].filter(Boolean).join(' y ') || '—' }}</td>
               <td class="px-4 py-3">{{ o.custom_domain || '—' }}<p v-if="o.custom_domain" class="text-xs text-stone-500">{{ o.custom_domain_status }} {{ o.custom_domain_paid_until ? '· hasta ' + o.custom_domain_paid_until : '' }}</p></td>
-              <td class="px-4 py-3 text-right font-semibold">{{ fmtMoney(o.raised) }}</td>
+              <td class="px-4 py-3 text-right font-semibold">{{ fmtMoney(o.raised, o.currency) }}</td>
               <td class="px-4 py-3 text-stone-500">{{ o.created_at }}</td>
               <td class="px-4 py-3 text-right"><button class="text-sm" :class="o.is_active ? 'text-red-600' : 'text-emerald-700'" @click="toggle(o)">{{ o.is_active ? 'Suspender' : 'Reactivar' }}</button></td>
             </tr>

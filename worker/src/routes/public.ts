@@ -1,11 +1,13 @@
 import { Hono } from 'hono'
 import type { AppEnv, Env } from '../env'
-import { adsConfig, appUrl, DEFAULT_SUGGESTED, isLocal } from '../env'
+import { adsConfig, appUrl, isLocal } from '../env'
 import { all, one, run, type Row } from '../lib/db'
-import { fail } from '../lib/errors'
+import { fail, invalid } from '../lib/errors'
 import { getLogo } from '../lib/logos'
 import { createPreference, orgAccessToken } from '../lib/mercadopago'
+import { COUNTRIES, currencyLimits, moneyText, paymentMethods, STRIPE_CURRENCIES } from '../lib/money'
 import { clientIp, limit, limitByIp } from '../lib/ratelimit'
+import { createCheckoutSession, orgStripeKey } from '../lib/stripe'
 import { customDomainIsLive, isValidSlug, orgFromHost, publicUrl, subdomainHost, subdomainsEnabled } from '../lib/tenant'
 import { fromCents, now, toCents, uuid } from '../lib/util'
 import { body, optionalEmail, optionalText, parse, z } from '../lib/validation'
@@ -28,6 +30,11 @@ publicRoutes.get('/config', (c) => {
     },
     donations: { min_amount: Number(env.MIN_DONATION) },
     mercadopago_oauth: !!env.MP_CLIENT_ID,
+    // Cada institución conecta su propia cuenta de Stripe: no depende de credenciales de la plataforma.
+    stripe: true,
+    stripe_currencies: STRIPE_CURRENCIES,
+    countries: Object.entries(COUNTRIES).map(([code, x]) => ({ code, ...x })),
+    visitor_country: c.req.header('cf-ipcountry') ?? null,
   })
 })
 
@@ -54,24 +61,31 @@ async function activeOrg(env: Env, slug: string): Promise<Row> {
   return org!
 }
 
-pub.get('/organizations/:slug', async (c) => {
-  const org = await activeOrg(c.env, c.req.param('slug'))
+/** Todo lo que muestra la alcancía. Lo usan la API y el HTML de la página (pages.ts). */
+export async function publicOrganization(env: Env, org: Row) {
   const campaigns = await all(
-    c.env,
-    `SELECT c.*, COALESCE(SUM(d.amount_cents), 0) AS raised_cents, COUNT(d.id) AS donors_count
+    env,
+    `SELECT c.*, COALESCE(SUM(CASE WHEN d.currency = ? THEN d.amount_cents END), 0) AS raised_cents, COUNT(d.id) AS donors_count
        FROM campaigns c LEFT JOIN donations d ON d.campaign_id = c.id AND d.status = 'approved'
       WHERE c.organization_id = ? AND c.deleted_at IS NULL AND c.is_active = 1 AND (c.ends_at IS NULL OR c.ends_at > ?)
       GROUP BY c.id ORDER BY c.sort_order, c.id`,
-    org.id, now(),
+    org.currency, org.id, now(),
   )
+  const others = await all(
+    env,
+    `SELECT campaign_id, currency, SUM(amount_cents) AS total FROM donations
+      WHERE organization_id = ? AND status = 'approved' AND currency != ? GROUP BY campaign_id, currency`,
+    org.id, org.currency,
+  )
+  const methods = paymentMethods(env, org)
   const recent = await all(
-    c.env,
-    `SELECT donor_name, is_anonymous, amount_cents, message, paid_at, campaign_id FROM donations
+    env,
+    `SELECT donor_name, is_anonymous, amount_cents, currency, message, paid_at, campaign_id FROM donations
       WHERE organization_id = ? AND status = 'approved' ORDER BY paid_at DESC LIMIT 10`,
     org.id,
   )
 
-  return c.json({
+  return {
     organization: {
       name: org.name,
       slug: org.slug,
@@ -80,8 +94,13 @@ pub.get('/organizations/:slug', async (c) => {
       logo_url: logoUrl(org.logo_key),
       website: org.website,
       contact_email: org.contact_email,
-      accepts_payments: !!org.mp_access_token_enc,
-      public_url: publicUrl(c.env, org),
+      currency: org.currency,
+      accepts_payments: methods.length > 0,
+      payment_methods: methods.map((m) => {
+        const { min, suggested } = currencyLimits(env, m.currency)
+        return { ...m, min_amount: min, suggested_amounts: suggested, test: m.provider === 'stripe' && !org.stripe_livemode }
+      }),
+      public_url: publicUrl(env, org),
     },
     campaigns: campaigns.map((x) => ({
       id: x.id,
@@ -90,41 +109,45 @@ pub.get('/organizations/:slug', async (c) => {
       description: x.description,
       goal_amount: fromCents(x.goal_amount_cents),
       raised: fromCents(x.raised_cents),
+      // Lo donado en otra moneda va aparte: pesos y dólares nunca se suman.
+      raised_other: others.filter((o) => o.campaign_id === x.id).map((o) => ({ currency: o.currency, amount: fromCents(o.total) })),
       donors_count: x.donors_count,
-      suggested_amounts: x.suggested_amounts ? JSON.parse(x.suggested_amounts) : DEFAULT_SUGGESTED,
+      suggested_amounts: x.suggested_amounts ? JSON.parse(x.suggested_amounts) : currencyLimits(env, org.currency).suggested,
       ends_at: x.ends_at,
     })),
     recent_donations: recent.map((d) => ({
       name: d.is_anonymous || !d.donor_name ? 'Anónimo' : d.donor_name,
       amount: fromCents(d.amount_cents),
+      currency: d.currency,
       message: d.is_anonymous ? null : d.message,
       paid_at: d.paid_at,
       campaign_id: d.campaign_id,
     })),
-    ads: adsConfig(c.env),
-  })
-})
+    ads: adsConfig(env),
+  }
+}
+
+pub.get('/organizations/:slug', async (c) => c.json(await publicOrganization(c.env, await activeOrg(c.env, c.req.param('slug')))))
 
 /**
- * Título del pago: es lo que la institución ve en la actividad y los mails de MercadoPago. Si eligió un
+ * Título del pago: es lo que la institución ve en la actividad y los mails de MercadoPago o Stripe. Si eligió un
  * nombre propio va primero, para reconocer sus donaciones aunque el texto se corte.
  */
 function paymentTitle(org: Row, campaign: Row | null): string {
   if (org.payment_label) return [org.payment_label, campaign?.title].filter(Boolean).join(' - ')
-  return `${campaign?.title ?? 'Donación'} - ${org.name}`
+  return `${campaign?.title ?? (org.locale === 'en' ? 'Donation' : 'Donación')} - ${org.name}`
 }
 
 pub.post('/organizations/:slug/donations', async (c) => {
   await limit(c.env, 'DONATION_LIMITER', clientIp(c))
   const env = c.env
   const org = await activeOrg(env, c.req.param('slug'))
-  const min = Number(env.MIN_DONATION)
-  const max = Number(env.MAX_DONATION)
 
   const data = parse(
     z.object({
       campaign_id: z.coerce.number().int().positive().nullable().optional(),
-      amount: z.coerce.number().min(min, `El monto mínimo es $${min}.`).max(max, 'El monto es demasiado alto.'),
+      amount: z.coerce.number().positive('Elegí un monto.'),
+      provider: z.enum(['mercadopago', 'stripe']).optional(),
       donor_name: optionalText(120),
       donor_email: optionalEmail(),
       message: optionalText(500),
@@ -133,7 +156,13 @@ pub.post('/organizations/:slug/donations', async (c) => {
     }),
     await body(c.req),
   )
-  if (!org.mp_access_token_enc) fail(422, 'Esta institución todavía no recibe donaciones online.')
+  const methods = paymentMethods(env, org)
+  if (!methods.length) fail(422, 'Esta institución todavía no recibe donaciones online.')
+  const method = data.provider ? methods.find((m) => m.provider === data.provider)! : methods[0]
+  if (!method) fail(422, 'Esta institución no recibe donaciones con ese medio de pago.')
+  const { min, max } = currencyLimits(env, method.currency)
+  if (data.amount < min) invalid('amount', `El monto mínimo es ${moneyText(min, method.currency)}.`)
+  if (data.amount > max) invalid('amount', 'El monto es demasiado alto.')
 
   let campaign: Row | null = null
   if (data.campaign_id) {
@@ -152,14 +181,29 @@ pub.post('/organizations/:slug/donations', async (c) => {
   const ts = now()
   await run(
     env,
-    `INSERT INTO donations (uuid, organization_id, campaign_id, amount_cents, currency, donor_name, donor_email, message, is_anonymous, status, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
-    ref, org.id, campaign?.id ?? null, amountCents, env.CURRENCY, data.donor_name ?? null, data.donor_email ?? null,
+    `INSERT INTO donations (uuid, organization_id, campaign_id, amount_cents, currency, provider, donor_name, donor_email, message, is_anonymous, status, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
+    ref, org.id, campaign?.id ?? null, amountCents, method.currency, method.provider, data.donor_name ?? null, data.donor_email ?? null,
     data.message ?? null, data.is_anonymous ? 1 : 0, ts, ts,
   )
 
-  const backUrl = safeReturnUrl(env, org, data.return_url ?? null) + '?' + new URLSearchParams({ donacion: ref })
+  const thanksUrl = safeReturnUrl(env, org, data.return_url ?? null)
+  const backUrl = thanksUrl + '?' + new URLSearchParams({ donacion: ref })
   try {
+    if (method.provider === 'stripe') {
+      const session = await createCheckoutSession(env, await orgStripeKey(env, org), {
+        title: paymentTitle(org, campaign),
+        amountCents,
+        currency: method.currency,
+        reference: ref,
+        successUrl: backUrl,
+        // Si se arrepiente vuelve a la alcancía, no a la página de gracias.
+        cancelUrl: thanksUrl.replace(/\/gracias$/, '') || publicUrl(env, org),
+        payerEmail: data.donor_email,
+      })
+      await run(env, 'UPDATE donations SET stripe_session_id = ?, updated_at = ? WHERE uuid = ?', session.id, now(), ref)
+      return c.json({ donation: ref, checkout_url: session.url }, 201)
+    }
     const pref = await createPreference(env, await orgAccessToken(env, org), {
       title: paymentTitle(org, campaign),
       amount: amountCents / 100,
@@ -183,7 +227,7 @@ pub.get('/donations/:uuid', async (c) => {
   if (!/^[0-9a-f-]{36}$/i.test(id)) fail(404, 'No encontrada.')
   const d = await one(
     c.env,
-    `SELECT d.status, d.amount_cents, o.name, o.thank_you_message, o.primary_color, o.logo_key FROM donations d
+    `SELECT d.status, d.amount_cents, d.currency, d.provider, o.name, o.thank_you_message, o.primary_color, o.logo_key FROM donations d
        JOIN organizations o ON o.id = d.organization_id WHERE d.uuid = ?`,
     id,
   )
@@ -191,6 +235,8 @@ pub.get('/donations/:uuid', async (c) => {
   return c.json({
     status: d!.status,
     amount: fromCents(d!.amount_cents),
+    currency: d!.currency,
+    provider: d!.provider,
     organization: d!.name,
     thank_you_message: d!.thank_you_message,
     primary_color: d!.primary_color,

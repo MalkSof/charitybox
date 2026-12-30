@@ -4,8 +4,9 @@ import { decrypt } from './lib/crypto'
 import { all, run } from './lib/db'
 import { deleteCustomHostname } from './lib/domains'
 import { findPaymentByReference, refreshCredentials, storeCredentials } from './lib/mercadopago'
+import { getCheckoutSession, orgStripeKey } from './lib/stripe'
 import { now } from './lib/util'
-import { applyDonationPayment } from './routes/webhooks'
+import { applyDonationPayment, applyStripeSession } from './routes/webhooks'
 
 /** Tareas diarias. Cada una aislada: si una falla, las demás corren igual. */
 export async function runDailyJobs(env: Env) {
@@ -13,6 +14,7 @@ export async function runDailyJobs(env: Env) {
     ['expire-domains', () => expireDomains(env)],
     ['refresh-mp-tokens', () => refreshMpTokens(env)],
     ['reconcile-donations', () => reconcileDonations(env)],
+    ['reconcile-stripe', () => reconcileStripe(env)],
     ['prune-tokens', async () => void (await run(env, 'DELETE FROM api_tokens WHERE expires_at < ?', now()))],
   ]
   for (const [name, job] of jobs) {
@@ -52,12 +54,27 @@ export async function reconcileDonations(env: Env) {
   const rows = await all(
     env,
     `SELECT d.uuid, o.* FROM donations d JOIN organizations o ON o.id = d.organization_id
-      WHERE d.status IN ('pending', 'in_process') AND d.created_at >= ? AND o.mp_access_token_enc IS NOT NULL LIMIT 200`,
+      WHERE d.status IN ('pending', 'in_process') AND d.provider = 'mercadopago' AND d.created_at >= ? AND o.mp_access_token_enc IS NOT NULL LIMIT 200`,
     since,
   )
   for (const r of rows) {
     const token = await decrypt(r.mp_access_token_enc, env.ENCRYPTION_KEY)
     const payment = await findPaymentByReference(env, token, r.uuid)
     if (payment?.external_reference) await applyDonationPayment(env, r, payment)
+  }
+}
+
+/** Lo mismo con Stripe. Los débitos bancarios pueden tardar hasta dos semanas en confirmarse. */
+export async function reconcileStripe(env: Env) {
+  const since = new Date(Date.now() - 15 * 86400_000).toISOString()
+  const rows = await all(
+    env,
+    `SELECT d.stripe_session_id, o.* FROM donations d JOIN organizations o ON o.id = d.organization_id
+      WHERE d.status IN ('pending', 'in_process') AND d.stripe_session_id IS NOT NULL AND d.created_at >= ? AND o.stripe_key_enc IS NOT NULL LIMIT 200`,
+    since,
+  )
+  for (const r of rows) {
+    const session = await getCheckoutSession(env, await orgStripeKey(env, r), r.stripe_session_id)
+    if (session) await applyStripeSession(env, r, session)
   }
 }

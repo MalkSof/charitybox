@@ -2,7 +2,7 @@ import type { Context } from 'hono'
 import type { AppEnv, Env } from '../env'
 import { now } from './util'
 
-const REDACT = ['password', 'password_hash', 'token', 'access_token', 'refresh_token', 'mp_access_token_enc', 'mp_refresh_token_enc']
+const REDACT = ['password', 'password_hash', 'token', 'access_token', 'refresh_token', 'mp_access_token_enc', 'mp_refresh_token_enc', 'secret_key', 'stripe_key_enc', 'stripe_webhook_secret_enc']
 
 function clean(data?: Record<string, unknown> | null): string | null {
   if (!data) return null

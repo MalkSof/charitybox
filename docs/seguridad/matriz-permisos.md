@@ -14,7 +14,7 @@ miembro de la institución responde 404 (no revela que existe) y si le falta el 
 | donaciones.ver | ✔ | ✔ | ✔ | Emails enmascarados en el listado |
 | donaciones.exportar | ✔ | ✔ | — | Exporta datos personales; queda auditado |
 | institucion.editar | ✔ | ✔ | — | Nombre, colores, logo |
-| mercadopago.gestionar | ✔ | — | — | Credenciales de cobro (privilegiado) |
+| mercadopago.gestionar | ✔ | — | — | Credenciales de cobro de MercadoPago y Stripe (privilegiado) |
 | equipo.gestionar | ✔ | — | — | Alta/baja de usuarios (privilegiado) |
 | dominio.gestionar | ✔ | — | — | Implica un pago a la plataforma |
 

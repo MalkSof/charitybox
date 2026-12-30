@@ -6,6 +6,8 @@ import { permissionsFor } from '../lib/auth'
 import { b64url, decrypt, encrypt, unb64 } from '../lib/crypto'
 import { one, run, type Row } from '../lib/db'
 import { exchangeCode, getPayment, orgAccessToken, platformToken, storeCredentials, validSignature } from '../lib/mercadopago'
+import { canUseMercadoPago } from '../lib/money'
+import { validStripeSignature } from '../lib/stripe'
 import { addMonths, now } from '../lib/util'
 
 /**
@@ -62,6 +64,69 @@ webhookRoutes.post('/webhooks/mercadopago/donations/:orgUuid', async (c) => {
 
   const payment = await getPayment(env, await orgAccessToken(env, org), id)
   if (payment?.external_reference) await applyDonationPayment(env, org, payment, c.req.raw)
+  return c.body(null, 200)
+})
+
+// --- Stripe ---
+
+async function setStripeStatus(env: Env, donation: Row, status: string, paymentId: string | null, req?: Request) {
+  const paidAt = status === 'approved' ? (donation.paid_at ?? now()) : donation.paid_at
+  // "AND status = ?": si dos avisos llegan a la vez, el segundo no pisa al primero.
+  const res = await run(
+    env, 'UPDATE donations SET status = ?, stripe_payment_id = COALESCE(?, stripe_payment_id), paid_at = ?, updated_at = ? WHERE id = ? AND status = ?',
+    status, paymentId, paidAt, now(), donation.id, donation.status,
+  )
+  if (!res.meta.changes) return
+  await auditStmt(env, {
+    action: 'donation.status_changed', organizationId: donation.organization_id, subjectType: 'donation', subjectId: donation.id,
+    before: { status: donation.status }, after: { status, stripe_payment_id: paymentId ?? donation.stripe_payment_id },
+  }, req).run()
+}
+
+/**
+ * Aplica el estado de un Checkout de Stripe a su donación. Los avisos pueden llegar repetidos o desordenados:
+ * un pago ya resuelto (aprobado, devuelto, contracargo) no vuelve atrás.
+ */
+export async function applyStripeSession(env: Env, org: Row, session: Row, paymentFailed = false, req?: Request) {
+  const donation = await one(env, 'SELECT * FROM donations WHERE stripe_session_id = ? AND organization_id = ?', String(session.id), org.id)
+  if (!donation || ['approved', 'refunded', 'charged_back'].includes(donation.status)) return
+  const paymentId = typeof session.payment_intent === 'string' ? session.payment_intent : null
+
+  if (session.payment_status === 'paid') {
+    if (session.amount_total !== donation.amount_cents || String(session.currency).toUpperCase() !== donation.currency) {
+      await auditStmt(env, { action: 'donation.amount_mismatch', organizationId: org.id, subjectType: 'donation', subjectId: donation.id, after: { stripe_session_id: session.id } }, req).run()
+      return
+    }
+    return setStripeStatus(env, donation, 'approved', paymentId, req)
+  }
+  if (paymentFailed) return setStripeStatus(env, donation, 'rejected', paymentId, req)
+  if (donation.status !== 'pending') return
+  if (session.status === 'expired') return setStripeStatus(env, donation, 'cancelled', paymentId, req)
+  if (session.status === 'complete') return setStripeStatus(env, donation, 'in_process', paymentId, req)
+}
+
+/** Devoluciones y contracargos: llegan con el id del pago, no con el del checkout. */
+async function applyStripeReversal(env: Env, org: Row, paymentId: unknown, status: string, req: Request) {
+  if (typeof paymentId !== 'string') return
+  const donation = await one(env, 'SELECT * FROM donations WHERE stripe_payment_id = ? AND organization_id = ?', paymentId, org.id)
+  if (donation && donation.status !== status) await setStripeStatus(env, donation, status, paymentId, req)
+}
+
+/** El cuerpo se usa solo si la firma es válida: la hace Stripe con un secreto propio de cada institución. */
+webhookRoutes.post('/webhooks/stripe/:orgUuid', async (c) => {
+  const env = c.env
+  const raw = await c.req.text()
+  const org = await one(env, 'SELECT * FROM organizations WHERE uuid = ?', c.req.param('orgUuid'))
+  if (!org?.stripe_webhook_secret_enc) return c.body(null, 200)
+  if (!(await validStripeSignature(await decrypt(org.stripe_webhook_secret_enc, env.ENCRYPTION_KEY), c.req.header('stripe-signature'), raw))) return c.body(null, 400)
+
+  const event = JSON.parse(raw) as { type: string; data: { object: Row } }
+  const obj = event.data.object
+  if (event.type.startsWith('checkout.session.')) await applyStripeSession(env, org, obj, event.type.endsWith('async_payment_failed'), c.req.raw)
+  // Una devolución parcial no cambia el estado: "refunded" es true recién cuando se devolvió todo.
+  else if (event.type === 'charge.refunded' && obj.refunded) await applyStripeReversal(env, org, obj.payment_intent, 'refunded', c.req.raw)
+  else if (event.type === 'charge.dispute.funds_withdrawn') await applyStripeReversal(env, org, obj.payment_intent, 'charged_back', c.req.raw)
+  else if (event.type === 'charge.dispute.funds_reinstated') await applyStripeReversal(env, org, obj.payment_intent, 'approved', c.req.raw)
   return c.body(null, 200)
 })
 
@@ -137,16 +202,16 @@ webhookRoutes.get('/mercadopago/oauth/callback', async (c) => {
 
   const member = await one(
     env,
-    `SELECT o.id, o.slug, ou.role FROM organizations o JOIN organization_user ou ON ou.organization_id = o.id
+    `SELECT o.id, o.slug, o.country, ou.role FROM organizations o JOIN organization_user ou ON ou.organization_id = o.id
       WHERE o.id = ? AND ou.user_id = ? AND o.deleted_at IS NULL`,
     state.org, state.user,
   )
-  if (!member || !permissionsFor(member.role).includes('mercadopago.gestionar')) return c.redirect(`${base}/panel?mp=error`)
+  if (!member || !permissionsFor(member.role).includes('mercadopago.gestionar') || !canUseMercadoPago(member)) return c.redirect(`${base}/panel?mp=error`)
 
   const cred = await exchangeCode(env, code, oauthRedirectUri(env))
-  if (!cred) return c.redirect(`${base}/panel/${member.slug}/mercadopago?mp=error`)
+  if (!cred) return c.redirect(`${base}/panel/${member.slug}/cobros?mp=error`)
 
   await storeCredentials(env, member.id, cred)
   await auditStmt(env, { action: 'mercadopago.connected', userId: state.user, organizationId: member.id, subjectType: 'organization', subjectId: member.id, after: { method: 'oauth' } }, c.req.raw).run()
-  return c.redirect(`${base}/panel/${member.slug}/mercadopago?mp=ok`)
+  return c.redirect(`${base}/panel/${member.slug}/cobros?mp=ok`)
 })

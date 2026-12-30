@@ -3,7 +3,9 @@ import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../lib/api'
 import { login } from '../lib/auth'
+import { SIGNUP, t } from '../lib/i18n'
 import BrandMark from '../components/BrandMark.vue'
+import LangSwitch from '../components/LangSwitch.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -32,19 +34,20 @@ async function submit() {
     <div class="w-full max-w-sm">
       <div class="mb-6 flex justify-center"><BrandMark /></div>
       <form class="card space-y-4 !p-7" @submit.prevent="submit">
-        <h1 class="text-2xl font-extrabold">Ingresar</h1>
+        <h1 class="text-2xl font-extrabold">{{ t('Ingresar', 'Sign in') }}</h1>
         <div>
           <label class="label" for="email">Email</label>
           <input id="email" v-model="form.email" type="email" class="input" required autocomplete="email" />
         </div>
         <div>
-          <label class="label" for="pw">Contraseña</label>
+          <label class="label" for="pw">{{ t('Contraseña', 'Password') }}</label>
           <input id="pw" v-model="form.password" type="password" class="input" required autocomplete="current-password" />
         </div>
         <p v-if="error" class="rounded-xl bg-red-50 p-3 text-sm text-red-700">{{ error }}</p>
-        <button class="btn-primary w-full !bg-teal-700 py-3" :disabled="sending">{{ sending ? 'Ingresando…' : 'Ingresar' }}</button>
-        <p class="text-center text-sm text-stone-500">¿No tenés cuenta? <RouterLink to="/registro" class="font-semibold text-teal-700">Creá tu alcancía</RouterLink></p>
+        <button class="btn-primary w-full !bg-teal-700 py-3" :disabled="sending">{{ sending ? t('Ingresando…', 'Signing in…') : t('Ingresar', 'Sign in') }}</button>
+        <p class="text-center text-sm text-stone-500">{{ t('¿No tenés cuenta?', 'No account yet?') }} <RouterLink :to="SIGNUP" class="font-semibold text-teal-700">{{ t('Creá tu alcancía', 'Create your box') }}</RouterLink></p>
       </form>
+      <p class="mt-5 text-center text-sm text-stone-500"><LangSwitch class="p-2 hover:underline" /></p>
     </div>
   </div>
 </template>

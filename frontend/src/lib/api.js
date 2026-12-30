@@ -1,3 +1,5 @@
+import { lang, LOGIN, t } from './i18n'
+
 // Por defecto la API está en el mismo origen (/api), servida por el Worker.
 // En la app móvil (Capacitor) se define VITE_API_URL con la URL absoluta.
 const API_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '')
@@ -17,14 +19,14 @@ export const tokenStore = {
 
 export class ApiError extends Error {
   constructor(status, data) {
-    super(data?.message || 'Ocurrió un error. Probá de nuevo.')
+    super(data?.message || t('Ocurrió un error. Probá de nuevo.', 'Something went wrong. Please try again.'))
     this.status = status
     this.errors = data?.errors || {}
   }
 }
 
 export async function api(path, { method = 'GET', body, raw = false } = {}) {
-  const headers = { Accept: 'application/json' }
+  const headers = { Accept: 'application/json', 'Accept-Language': lang }
   const token = tokenStore.get()
   if (token) headers.Authorization = `Bearer ${token}`
   let payload = body
@@ -39,7 +41,7 @@ export async function api(path, { method = 'GET', body, raw = false } = {}) {
 
   if (res.status === 401 && token) {
     tokenStore.clear()
-    if (!location.pathname.startsWith('/ingresar')) location.assign('/ingresar')
+    if (location.pathname !== LOGIN) location.assign(LOGIN)
   }
   if (!res.ok) throw new ApiError(res.status, data)
   return data

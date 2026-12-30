@@ -1,6 +1,7 @@
 <script setup>
 // Publicidad de la plataforma: así CharityBox es gratis para las instituciones.
 import { computed } from 'vue'
+import { t } from '../lib/i18n'
 import { PROMOS, promoUrl } from '../lib/promos'
 
 const props = defineProps({
@@ -24,7 +25,7 @@ const items = computed(() => (props.ad?.enabled === false ? [] : props.only.map(
     >
       <span class="mark">{{ p.mark }}</span>
       <span class="min-w-0 flex-1">
-        <span class="block text-[10px] font-semibold uppercase tracking-widest opacity-75">Publicidad · {{ p.brand }}</span>
+        <span class="block text-[10px] font-semibold uppercase tracking-widest opacity-75">{{ t('Publicidad', 'Ad') }} · {{ p.brand }}</span>
         <span class="mt-0.5 block font-display text-base font-bold leading-snug">{{ p.headline }}</span>
         <span class="mt-1 block text-sm opacity-80">{{ p.text }}</span>
         <span class="cta">{{ p.cta }} →</span>
