@@ -6,6 +6,7 @@ import { api, assetUrl } from '../lib/api'
 import { fmtMoney, fmtDate } from '../lib/format'
 import { reducedMotion, vReveal } from '../lib/motion'
 import { applyOrgColor, resolveSlug } from '../lib/publicOrg'
+import { logoColors } from '../lib/logoColors'
 import AdBanner from '../components/AdBanner.vue'
 import { PROMOS, promoUrl } from '../lib/promos'
 import CoinDrop from '../components/CoinDrop.vue'
@@ -25,6 +26,8 @@ const errors = ref({})
 const formEl = ref(null)
 const coin = ref(null)
 const demoDone = ref(false)
+const accents = ref([])
+const copied = ref(false)
 const customOpen = ref(false)
 const customEl = ref(null)
 const detailsOpen = ref(false)
@@ -35,6 +38,7 @@ const selected = computed(() => campaigns.value.find((c) => c.id === selectedId.
 const finalAmount = computed(() => Number(form.custom || form.amount || 0))
 // La institución de muestra no cobra: deja probar el gesto de donar sin generar un pago.
 const isDemo = computed(() => slug.value === 'demo' && !data.value?.organization.accepts_payments)
+const hasDonors = computed(() => !!data.value?.recent_donations.length)
 const canDonate = computed(() => data.value?.organization.accepts_payments || isDemo.value)
 
 onMounted(async () => {
@@ -43,6 +47,7 @@ onMounted(async () => {
     data.value = await api(`/public/organizations/${encodeURIComponent(slug.value)}`)
     applyOrgColor(data.value.organization.primary_color)
     document.title = `${data.value.organization.name} · Alcancía digital`
+    logoColors(assetUrl(data.value.organization.logo_url)).then((c) => (accents.value = c))
     const fromRoute = campaigns.value.find((c) => c.slug === route.params.campaign)
     selectCampaign(fromRoute || campaigns.value[0])
   } catch {
@@ -69,6 +74,17 @@ async function openCustom() {
   form.amount = null
   await nextTick()
   customEl.value?.focus()
+}
+
+/** En el celular abre el menú de compartir; en la computadora copia el link. */
+async function share() {
+  const { name, public_url: url } = data.value.organization
+  try {
+    if (navigator.share) return await navigator.share({ title: name, text: `Alcancía digital de ${name}`, url })
+    await navigator.clipboard.writeText(url)
+    copied.value = true
+    setTimeout(() => (copied.value = false), 2500)
+  } catch { /* cerró el menú sin compartir */ }
 }
 
 /** Desde más abajo en la página: elige la alcancía y vuelve a la moneda. */
@@ -223,13 +239,11 @@ async function donate() {
     </header>
 
     <main class="relative -mt-8 rounded-t-[2rem] bg-stone-50">
-      <div class="mx-auto max-w-5xl space-y-16 px-4 py-12">
-        <!-- 2. Quiénes donaron -->
-        <DonorWall :donations="data.recent_donations" :campaigns="campaigns" :can-donate="canDonate" @donate="chooseAndGoUp(selected)" />
-
-        <!-- 3. Para qué se junta -->
+      <div class="mx-auto flex max-w-5xl flex-col gap-16 px-4 py-12">
+        <!-- 2. Para qué se junta -->
         <section v-if="campaigns.length" aria-labelledby="causas">
           <h2 id="causas" v-reveal class="title">A dónde va tu moneda</h2>
+          <div v-if="accents.length > 1" class="dots" aria-hidden="true"><i v-for="c in accents" :key="c" :style="{ background: c }" /></div>
           <p v-if="data.organization.description" v-reveal="80" class="mx-auto mt-2 max-w-2xl text-center text-lg text-stone-600">{{ data.organization.description }}</p>
           <div class="mt-7 grid gap-4" :class="campaigns.length > 1 ? 'sm:grid-cols-2' : 'mx-auto max-w-xl'">
             <article v-for="(c, i) in campaigns" :key="c.id" v-reveal="(i % 2) * 100" class="cause">
@@ -242,6 +256,17 @@ async function donate() {
           </div>
         </section>
         <p v-else class="text-center text-stone-500">Esta institución todavía no abrió alcancías.</p>
+
+        <!-- 3. Quiénes donaron. Con donantes va primero; sin donantes, primero se cuenta para qué se junta. -->
+        <DonorWall v-if="canDonate || hasDonors" :class="{ 'order-first': hasDonors }" :donations="data.recent_donations" :campaigns="campaigns" :can-donate="canDonate" @donate="chooseAndGoUp(selected)" />
+
+        <section v-reveal class="share" aria-labelledby="compartir">
+          <div>
+            <h2 id="compartir" class="font-display text-2xl font-extrabold">Sumá a alguien más</h2>
+            <p class="mt-1 text-white/85">Pasale esta alcancía a tu familia y a tus amigos.</p>
+          </div>
+          <button type="button" class="btn-gold shrink-0" @click="share"><span aria-live="polite">{{ copied ? '¡Link copiado!' : 'Compartir la alcancía' }}</span></button>
+        </section>
 
         <AdBanner :ad="data.ads" place="alcancia" />
       </div>
@@ -281,6 +306,13 @@ async function donate() {
   display: flex; flex-direction: column; padding: 1.5rem; border-radius: 1.5rem; background: #fff;
   box-shadow: 0 0 0 1px rgb(231 229 228 / .8), 0 14px 30px -20px rgb(28 25 23 / .3);
 }
+.dots { display: flex; justify-content: center; gap: .5rem; margin-top: .9rem; }
+.dots i { width: 12px; height: 12px; border-radius: 9999px; }
+.share {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.25rem; padding: 1.75rem; border-radius: 1.75rem; color: #fff;
+  background: radial-gradient(130% 150% at 0% 0%, var(--hero-from), var(--hero-to));
+}
+@media (max-width: 639px) { .share { justify-content: center; text-align: center; } }
 .unfold-enter-active, .unfold-leave-active { transition: opacity .25s, transform .3s cubic-bezier(.2, .9, .3, 1.2); }
 .unfold-enter-from, .unfold-leave-to { opacity: 0; transform: translateY(-10px) scale(.98); }
 @media (prefers-reduced-motion: reduce) { .unfold-enter-active, .unfold-leave-active { transition: none; } }
