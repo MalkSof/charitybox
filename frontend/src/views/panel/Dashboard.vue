@@ -13,6 +13,8 @@ onMounted(async () => { d.value = await api(`/organizations/${slug}/dashboard`) 
 
 const max = computed(() => Math.max(1, ...(d.value?.monthly || []).map((m) => m.total)))
 const monthLabel = (m) => new Date(m + '-02').toLocaleDateString('es-AR', { month: 'short' })
+// En las puntas el monto se alinea al borde del gráfico para no salirse de la tarjeta.
+const amountAlign = (i) => (i < 3 ? 'left-0' : i >= d.value.monthly.length - 3 ? 'right-0' : 'left-1/2 -translate-x-1/2')
 
 async function copy() {
   await navigator.clipboard.writeText(d.value.organization.public_url)
@@ -60,8 +62,11 @@ function shareWhatsapp() {
     <div class="card">
       <h2 class="font-bold">Últimos 12 meses</h2>
       <div class="mt-5 flex h-44 items-end gap-1.5">
-        <div v-for="m in d.monthly" :key="m.month" class="group flex flex-1 flex-col items-center gap-1">
-          <span class="text-[10px] text-stone-500 opacity-0 group-hover:opacity-100">{{ fmtMoney(m.total) }}</span>
+        <div v-for="(m, i) in d.monthly" :key="m.month" class="group flex min-w-0 flex-1 flex-col items-center gap-1">
+          <!-- El monto flota sobre la barra: si ocupara lugar, los montos grandes ensancharían la columna y el gráfico se saldría de la tarjeta. -->
+          <div class="relative h-4 w-full">
+            <span class="pointer-events-none absolute bottom-0 z-10 whitespace-nowrap rounded bg-white px-1 text-[10px] text-stone-600 opacity-0 shadow-sm ring-1 ring-stone-200 group-hover:opacity-100" :class="amountAlign(i)">{{ fmtMoney(m.total) }}</span>
+          </div>
           <div class="w-full rounded-t-md bg-teal-600/80 transition group-hover:bg-teal-700" :style="{ height: Math.max(2, (m.total / max) * 130) + 'px' }" />
           <span class="text-[10px] capitalize text-stone-500">{{ monthLabel(m.month) }}</span>
         </div>
