@@ -263,7 +263,7 @@ defineExpose({ play, reset })
 .box.back { z-index: 1; }
 /* Todo lo que está por delante de la ranura tapa a la moneda cuando cae. */
 .box.front { z-index: 3; clip-path: inset(15px -10px -10px); }
-.plate { position: absolute; inset: 54px 22px 8px; display: grid; place-items: center; }
+.plate { position: absolute; inset: 54px 32px 8px; display: grid; place-items: center; }
 /* multiply: el fondo blanco del logo se funde con la alcancía, como si estuviera impreso. */
 .plate img { max-width: 100%; max-height: 132px; mix-blend-mode: multiply; }
 
