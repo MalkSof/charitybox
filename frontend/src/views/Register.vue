@@ -61,7 +61,7 @@ async function submit() {
 </script>
 
 <template>
-  <div class="grid min-h-screen place-items-center px-4 py-10">
+  <div class="grid min-h-screen grid-cols-1 place-items-center px-4 py-10">
     <div class="w-full max-w-lg">
       <div class="mb-6 flex justify-center"><BrandMark /></div>
       <form class="card space-y-4 !p-7" @submit.prevent="submit">
